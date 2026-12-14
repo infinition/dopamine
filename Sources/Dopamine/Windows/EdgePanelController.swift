@@ -103,22 +103,25 @@ final class EdgePanelController {
         panel.contentView = hosting
     }
 
+    private func cancelCloseWorkItem() {
+        closeWorkItem?.cancel()
+        closeWorkItem = nil
+    }
+
     private func layoutDidChange() {
         let open = store.isDrawerOpen
         let becameOpen = open && !wasDrawerOpen
         wasDrawerOpen = open
         panel.allowsKeyFocus = open
         if becameOpen {
+            cancelCloseWorkItem()
             panel.makeKey()
         }
         reposition(animated: true)
     }
 
     private func popupStateDidChange() {
-        if store.isTransientPopupOpen {
-            closeWorkItem?.cancel()
-            closeWorkItem = nil
-        }
+        refreshHoverState()
     }
 
     /// Reinitialise le survol et replace le panneau apres un changement de bord.
@@ -299,19 +302,20 @@ final class EdgePanelController {
             if store.isTransientPopupOpen {
                 inside = true
             } else {
-                inside = hoverFrame()?.contains(location) ?? false
+                inside = (hoverFrame()?.contains(location) ?? false) || edgeTriggerContains(location)
             }
         } else if pointerInside && store.isRailHovered {
             inside = (hoverFrame()?.contains(location) ?? false) || edgeTriggerContains(location)
         } else {
             inside = edgeTriggerContains(location)
         }
+        if inside {
+            cancelCloseWorkItem()
+        }
         guard inside != pointerInside else { return }
         pointerInside = inside
 
         if inside {
-            closeWorkItem?.cancel()
-            closeWorkItem = nil
             if !store.isRailHovered {
                 let delay = store.settings.edgeRevealDelay
                 if delay <= 0.001 {
