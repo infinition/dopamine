@@ -6,15 +6,15 @@ cd "$ROOT"
 
 INSTALL=0
 DMG=0
-LAUNCH=1
+LAUNCH=0
 
 for arg in "$@"; do
     case "$arg" in
         --install) INSTALL=1 ;;
         --dmg) DMG=1 ;;
-        --no-launch) LAUNCH=0 ;;
+        --launch) LAUNCH=1 ;;
         -h|--help)
-            echo "Usage: scripts/build_app.sh [--install] [--dmg] [--no-launch]"
+            echo "Usage: scripts/build_app.sh [--install] [--dmg] [--launch]"
             exit 0
             ;;
         *)
@@ -24,7 +24,7 @@ for arg in "$@"; do
     esac
 done
 
-VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Info.plist)"
+VERSION="${VERSION:-$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$ROOT/Info.plist")}"
 APP_NAME="Dopamine"
 BUNDLE_ID="com.infinition.Dopamine"
 DIST="$ROOT/dist"
@@ -33,13 +33,14 @@ APP="$DIST/$APP_NAME.app"
 echo "Building release binary..."
 swift build -c release
 
-BIN="$ROOT/.build/release/$APP_NAME"
+BIN="$(swift build -c release --show-bin-path)/$APP_NAME"
 if [ ! -x "$BIN" ]; then
     echo "Missing binary at $BIN" >&2
     exit 1
 fi
 
-if [ ! -f "$ROOT/Resources/AppIcon.icns" ]; then
+mkdir -p "$ROOT/.github" "$DIST"
+if [ ! -f "$ROOT/Resources/AppIcon.icns" ] || [ ! -f "$ROOT/.github/dopamine.png" ]; then
     echo "Generating app icon..."
     swift "$ROOT/scripts/generate_icon.swift" "$ROOT/Resources/AppIcon.icns" "$ROOT/.github/dopamine.png"
 fi
@@ -50,6 +51,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 cp "$BIN" "$APP/Contents/MacOS/$APP_NAME"
 cp "$ROOT/Info.plist" "$APP/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$APP/Contents/Info.plist"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 cp "$ROOT/Resources/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
 
@@ -66,15 +68,19 @@ codesign --force --deep --sign - --identifier "$BUNDLE_ID" "$APP"
 codesign --verify --deep --strict "$APP"
 
 if [ "$DMG" -eq 1 ]; then
-    echo "Creating DMG..."
+    echo "Creating DMG and ZIP..."
     STAGE="$(mktemp -d)"
     cp -R "$APP" "$STAGE/$APP_NAME.app"
     ln -s /Applications "$STAGE/Applications"
-    DMG_PATH="$DIST/$APP_NAME-$VERSION.dmg"
-    rm -f "$DMG_PATH"
+    DMG_PATH="$DIST/$APP_NAME-$VERSION-macos-arm64.dmg"
+    ZIP_PATH="$DIST/$APP_NAME-$VERSION-macos-arm64.zip"
+    rm -f "$DMG_PATH" "$ZIP_PATH"
     hdiutil create -volname "$APP_NAME" -srcfolder "$STAGE" -ov -format UDZO "$DMG_PATH" >/dev/null
     rm -rf "$STAGE"
-    echo "DMG: $DMG_PATH"
+    ditto -c -k --sequesterRsrc --keepParent "$APP" "$ZIP_PATH"
+    shasum -a 256 "$DMG_PATH" "$ZIP_PATH" > "$DIST/checksums-sha256.txt"
+    echo "Built DMG: $DMG_PATH"
+    echo "Built ZIP: $ZIP_PATH"
 fi
 
 if [ "$INSTALL" -eq 1 ]; then
@@ -97,3 +103,5 @@ if [ "$LAUNCH" -eq 1 ]; then
     fi
     echo "Launched $APP_NAME"
 fi
+
+echo "Done: $APP"

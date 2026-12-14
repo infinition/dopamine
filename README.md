@@ -1,37 +1,58 @@
-<p align="center">
-  <img src=".github/dopamine.png" width="160" alt="Dopamine icon">
-</p>
+<div align="center">
 
-<h1 align="center">Dopamine</h1>
+<img src=".github/dopamine.png" alt="Dopamine" width="160">
 
-<p align="center">Native macOS sticky notes docked to your screen edge, with Apple Notes and Apple Reminders sync.</p>
+# Dopamine
 
-<p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
-  <img src="https://img.shields.io/badge/macOS-14%2B-blue" alt="macOS 14+">
-  <img src="https://img.shields.io/badge/Swift-5.9-orange" alt="Swift 5.9">
-</p>
+**Native macOS sticky notes and reminders that stay hidden at the screen edge until you reach for them. Pull attached note tabs progressively, switch between the left and right side, format rich text with lists and spelling checks, and sync with Apple Notes and Apple Reminders.**
 
-<p align="center"><a href="#english">English</a> | <a href="#francais">Français</a></p>
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+![macOS 14+](https://img.shields.io/badge/macOS-14%2B-000000?logo=apple)
+![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)
+[![CI](https://github.com/infinition/dopamine/actions/workflows/ci.yml/badge.svg)](https://github.com/infinition/dopamine/actions/workflows/ci.yml)
+[![Release](https://github.com/infinition/dopamine/releases/latest)](https://github.com/infinition/dopamine/releases)
 
-<a id="english"></a>
+[English](#english) | [Français](#francais)
+
+</div>
+
+---
+
+<a name="english"></a>
+
 ## English
 
-Dopamine is a menu bar application built with SwiftUI and AppKit. Notes live in a slim rail attached to any screen edge, stay available on every Space and full-screen app, and open in a floating drawer when needed. Data stays on the Mac, encrypted with AES-256-GCM using a key stored in the macOS Keychain.
+Sticky notes on macOS usually mean a permanent window in the way. Dopamine keeps notes and tasks in a hidden transparent panel attached to the left or right screen edge. Nothing is visible at rest: reaching the screen edge reveals the note tabs, holding on a tab pulls the drawer open progressively, and moving away tucks everything back out of sight.
+
+Data stays on the Mac in an AES-256-GCM vault whose key lives in the macOS Keychain. Apple Notes and Apple Reminders sync are optional and use dedicated `Dopamine` containers.
+
+<div align="center">
+<img src="docs/screenshots/drawer.png" alt="Dopamine note drawer with rich text toolbar and tasks" width="360">
+</div>
+
+<p align="center"><i>Drawer with rich text formatting bar, tasks, priority flags, and reminders sync.</i></p>
 
 ### Features
 
-- Edge rail on the left, right, top, or bottom of the screen, draggable to another edge. The panel is non-activating and follows the active Space.
-- Tabs attached to the screen edge show one color per note at rest. Hovering the rail reveals their labels, and holding on a tab pulls it open progressively before the note appears. Clicking a tab opens the note directly.
-- Multiple notes with rich text (bold, italic, underline, clickable links), tasks with due dates, archive, and search.
-- Optional sync with Apple Notes (dedicated `Dopamine` folder) using SHA-256 change detection and conflict resolution (Mac, Notes, or both).
-- Optional sync with Apple Reminders (dedicated `Dopamine` list), event-driven through `EKEventStoreChanged` with a single timer set to the next due date.
-- Local voice dictation through the Speech framework, on-device when available.
-- English and French interface with runtime language switching.
+- **Hidden edge tabs**: the panel is a transparent non-activating window at rest, with no visible tab or rail. Moving the cursor to the chosen screen edge reveals the note tabs; moving away hides them again. The panel follows every Space and full-screen app.
+- **Configurable edge reveal delay**: a settings slider adjusts the delay between touching the screen edge and showing the tabs from 0 to 5 seconds (`0` reveals immediately). Leaving the edge before the delay cancels the reveal.
+- **Progressive pull interaction**: hovering the edge shows the labels without opening the note. Holding on a selected tab pulls the drawer open smoothly until the note appears. Clicking a tab opens it directly, and an exit cancels the pull.
+- **Left or right side**: choose the side from Settings, the status menu, or by dragging the rail handle. The choice is persisted and normalized to a vertical edge.
+- **Rich text editor**: bold, italic, underline, strikethrough, bulleted and numbered lists, paragraph alignment, clickable links, and RTF persistence. Keyboard shortcuts cover `Cmd + B`, `I`, `U`, and `Shift + X`.
+- **Spelling and grammar**: continuous spell checking, grammar checking, automatic spelling correction, and automatic language identification for mixed English and French notes.
+- **Tasks and Apple Reminders**: due dates, low/medium/high priority flags, inline task entry, completion sync, and a dedicated `Dopamine` list through EventKit with event-driven updates and priority mapping.
+- **Apple Notes sync**: optional dedicated `Dopamine` folder with SHA-256 change detection and conflict resolution (Mac, Notes, or both).
+- **Multiple notes, archive, and search**: create, reorder, archive, and search notes from a compact floating drawer or the search window.
+- **Voice dictation**: local dictation through the Speech framework, on-device when available.
+- **Launch at login**: optional `SMAppService` login item toggle in Settings, reflecting the live system status.
+- **Encrypted local vault**: AES-256-GCM at `~/Library/Application Support/Dopamine/vault.enc`, key stored under `com.infinition.dopamine.vault` in the login Keychain.
+- **Bilingual interface**: English and French with runtime switching, localized plurals and dates, and a parity test on `locales/en.json` and `locales/fr.json`.
 
-<p align="center">
-  <img src="docs/screenshots/drawer.png" width="320" alt="Dopamine note drawer on the right screen edge">
-</p>
+<div align="center">
+<img src="docs/screenshots/settings.png" alt="Dopamine general settings with edge selection, reveal delay slider and launch at login" width="560">
+</div>
+
+<p align="center"><i>General settings: screen edge, edge reveal delay (0 to 5 seconds), launch at login, text size, and language.</i></p>
 
 ### Shortcuts
 
@@ -41,104 +62,107 @@ Dopamine is a menu bar application built with SwiftUI and AppKit. Notes live in 
 | Start / stop local dictation | `Ctrl + Option + Space` |
 | New note | `Option + N` |
 | Bold / italic / underline | `Cmd + B` / `I` / `U` |
-| Move the rail | Drag the handle on the rail |
-| Reveal tabs and pull a note | Hover the rail, then hold on a tab |
+| Strikethrough | `Cmd + Shift + X` |
+| Move the rail to the other side | Drag the rail handle |
+| Reveal tabs and pull a note | Move to the screen edge, then hold on a tab |
 
 Global shortcuts use Carbon hot keys and do not require Accessibility permission.
 
-### Installation
+### Installation (macOS 14+)
 
-Download the latest DMG or ZIP release, copy `Dopamine.app` to `/Applications`, then clear the quarantine attribute because the build is signed ad-hoc:
-
-```bash
-xattr -cr /Applications/Dopamine.app
-open /Applications/Dopamine.app
-```
-
-Dopamine appears in the menu bar. Click the icon to open the menu, or press `Option + A` to show the note drawer.
-
-System permissions (Reminders, Automation for Apple Notes, Speech Recognition, Microphone) are requested only when the matching feature is enabled. After reinstalling with a new signature, reset them if macOS keeps a stale decision:
-
-```bash
-tccutil reset Reminders com.infinition.Dopamine
-tccutil reset AppleEvents com.infinition.Dopamine
-tccutil reset SpeechRecognition com.infinition.Dopamine
-tccutil reset Microphone com.infinition.Dopamine
-```
+1. Download the latest `Dopamine-x.y.z-macos-arm64.dmg` (or `.zip`) from the [Releases](https://github.com/infinition/dopamine/releases) page.
+2. Drag `Dopamine.app` into `/Applications`.
+3. Because open-source release builds are ad-hoc signed without a paid Apple Developer certificate, clear the macOS quarantine attribute once in Terminal:
+   ```bash
+   xattr -cr /Applications/Dopamine.app
+   ```
+4. Launch `Dopamine.app`. It stays in the menu bar; move the cursor to the left or right screen edge to reveal the tabs, or press `Option + A` to open the drawer.
+5. Enable Apple Notes or Apple Reminders sync in Settings when needed. macOS requests the matching permissions only when the feature is turned on. After updating an ad-hoc build, reset stale permission decisions if macOS keeps an old one:
+   ```bash
+   tccutil reset Reminders com.infinition.Dopamine
+   tccutil reset AppleEvents com.infinition.Dopamine
+   tccutil reset SpeechRecognition com.infinition.Dopamine
+   tccutil reset Microphone com.infinition.Dopamine
+   ```
 
 ### Build from source
 
-Requirements: macOS 14 or later, Xcode command line tools with Swift 5.9 or later.
+Requires macOS 14+ and Xcode Command Line Tools (`swift` 5.9+).
 
 ```bash
+git clone https://github.com/infinition/dopamine.git
+cd dopamine
 swift test
-./scripts/build_app.sh
+./scripts/build_app.sh --launch
 ```
 
-The script builds the release binary, generates the icon when missing, assembles `dist/Dopamine.app`, copies localization resources, signs ad-hoc with `--identifier com.infinition.Dopamine`, and launches the app. Options:
+The script builds the release binary, copies resources and localizations, assembles `dist/Dopamine.app`, and signs ad-hoc with `--identifier com.infinition.Dopamine`. Options:
 
 ```bash
-./scripts/build_app.sh --install        # copy to /Applications, clear quarantine, launch
-./scripts/build_app.sh --dmg            # also create dist/Dopamine-2.0.0.dmg
-./scripts/build_app.sh --no-launch      # build only
+./scripts/build_app.sh --install        # copy to /Applications and clear quarantine
+./scripts/build_app.sh --launch         # launch dist/Dopamine.app
+./scripts/build_app.sh --dmg            # package DMG, ZIP, and checksums-sha256.txt
+VERSION=2.0.0 ./scripts/build_app.sh --dmg
 ```
 
-`build_app.sh` at the repository root forwards to `scripts/build_app.sh`.
+`build_app.sh` at the repository root forwards to `scripts/build_app.sh`. Release builds produce:
+
+- `dist/Dopamine-<version>-macos-arm64.dmg`
+- `dist/Dopamine-<version>-macos-arm64.zip`
+- `dist/checksums-sha256.txt`
 
 ### Architecture
 
-```
-Sources/Dopamine/
-  App/DopamineApp.swift          Menu bar item, main menu, app delegate
-  App/DopamineStore.swift        Observable state, notes, sync orchestration, tasks
-  Models/StickyNote.swift        Note, task, settings models
-  Services/VaultStorage.swift    AES-256-GCM vault and Keychain key
-  Services/AppleNotesSync.swift  AppleScript bridge to Apple Notes
-  Services/RemindersSync.swift   EventKit reminders sync
-  Services/VoiceDictationService.swift  Speech + AVAudioEngine dictation
-  Services/GlobalHotKeyManager.swift    Carbon global hot keys
-  Views/EdgeTabsView.swift       Edge rail and labels
-  Views/StickyDrawerView.swift   Note drawer, tasks, conflict banner
-  Views/RichTextEditor.swift     NSTextView rich text editor
-  Views/SearchWindowView.swift   Search and settings window
-  Views/VisualEffectBlur.swift   Vibrancy wrapper
-  Windows/EdgePanelController.swift     Floating panel and screen edge layout
-  Localization/L10n.swift        Runtime localization, plurals, dates
-locales/en.json, locales/fr.json  Interface strings, parity checked by tests
-Resources/*.lproj/InfoPlist.strings  Localized usage descriptions
-scripts/generate_icon.swift      Squircle icon generator (.icns via iconutil)
-scripts/build_app.sh             App bundle, signing, DMG, install
-Tests/DopamineTests/             Localization parity and formatting tests
-```
+- `Sources/Dopamine/App`: `DopamineApp` (menu bar item, status menu, side submenu, app delegate) and `DopamineStore` (observable state, persistence, sync orchestration, login item).
+- `Sources/Dopamine/Models`: `StickyNote`, `TaskItem` with due date and priority, `TaskPriority`, `ScreenEdge` with vertical side normalization, and backward-compatible `AppSettings`.
+- `Sources/Dopamine/Services`: `VaultStorage` (AES-256-GCM and Keychain key), `AppleNotesSync` (AppleScript bridge), `RemindersSync` (EventKit with priority mapping), `VoiceDictationService` (Speech and AVAudioEngine), and `GlobalHotKeyManager`.
+- `Sources/Dopamine/Views`: `EdgeTabsView` (hidden rail and attached tabs), `StickyDrawerView` (editor, formatting bar, tasks, priority controls), `RichTextEditor` (`NSTextView` with lists, alignment, and spell checking), `SearchWindowView` (search and settings), and `VisualEffectBlur`.
+- `Sources/Dopamine/Windows`: `EdgePanelController` (hidden resting panel, full-edge 4 px trigger strips, configurable reveal delay, hover hysteresis, progressive pull geometry).
+- `Sources/Dopamine/Localization` and `locales/`: externalized `en.json` and `fr.json` tables with unit-tested parity.
+- `Tests/DopamineTests`: localization parity, rich text formatting, priority mapping, and backward-compatible decoding tests.
+- `.github/workflows`: CI (tests and release build) and Release (tag-driven DMG, ZIP, and checksums).
 
-The vault is stored at `~/Library/Application Support/Dopamine/vault.enc`. The encryption key is kept in the login Keychain under service `com.infinition.dopamine.vault`.
+### Legal Notice
 
-### Legal notice
+Dopamine is an independent open-source project licensed under the [MIT License](LICENSE). It is not affiliated with, endorsed by, or sponsored by Apple Inc. Apple, macOS, Apple Notes, and Apple Reminders are trademarks of Apple Inc. Other names belong to their respective owners.
 
-Dopamine is an independent open source project. It is not affiliated with, endorsed by, or sponsored by Apple Inc. Apple, macOS, Apple Notes, and Apple Reminders are trademarks of Apple Inc. Other names are the property of their respective owners.
+---
 
-### License
+<a name="francais"></a>
 
-MIT, see [LICENSE](LICENSE). Copyright (c) 2026 infinition.
-
-<a id="francais"></a>
 ## Français
 
-Dopamine est une application de barre des menus construite avec SwiftUI et AppKit. Les notes vivent dans un rail discret accroché au bord de l'écran, restent disponibles sur tous les Spaces et apps en plein écran, et s'ouvrent dans un tiroir flottant. Les données restent sur le Mac, chiffrées en AES-256-GCM avec une clé stockée dans le Trousseau macOS.
+Les post-it sur macOS occupent en général une fenêtre permanente qui gêne. Dopamine garde les notes et les tâches dans un panneau transparent masqué accroché au bord gauche ou droit de l'écran. Rien n'est visible au repos : approcher le bord révèle les languettes, maintenir sur une languette tire le tiroir progressivement, et s'éloigner range tout hors de vue.
+
+Les données restent sur le Mac dans un coffre AES-256-GCM dont la clé est stockée dans le Trousseau macOS. La synchronisation Apple Notes et Apple Rappels est optionnelle et utilise des conteneurs dédiés `Dopamine`.
+
+<div align="center">
+<img src="docs/screenshots/drawer.png" alt="Tiroir de note Dopamine avec barre de mise en forme et tâches" width="360">
+</div>
+
+<p align="center"><i>Tiroir avec barre de mise en forme, tâches, drapeaux de priorité et synchronisation Rappels.</i></p>
 
 ### Fonctionnalités
 
-- Rail sur le bord gauche, droit, haut ou bas de l'écran, déplaçable vers un autre bord. Le panneau est non activant et suit le Space actif.
-- Des languettes accrochées au bord de l'écran affichent une couleur par note au repos. Survoler le rail révèle leurs libellés, et maintenir sur une languette la tire progressivement avant d'afficher la note. Cliquer sur une languette ouvre la note directement.
-- Plusieurs notes avec texte riche (gras, italique, souligné, liens cliquables), tâches avec échéances, archive et recherche.
-- Synchronisation optionnelle avec Apple Notes (dossier dédié `Dopamine`) avec détection des changements par SHA-256 et résolution des conflits (Mac, Notes ou les deux).
-- Synchronisation optionnelle avec Apple Rappels (liste dédiée `Dopamine`), événementielle via `EKEventStoreChanged` avec un seul timer réglé sur la prochaine échéance.
-- Dictée vocale locale via le framework Speech, sur l'appareil quand c'est disponible.
-- Interface anglaise et française avec changement de langue à chaud.
+- **Languettes masquées au repos** : le panneau est une fenêtre transparente non activante au repos, sans languette ni rail visible. Approcher le curseur du bord choisi révèle les languettes ; s'éloigner les masque à nouveau. Le panneau suit tous les Spaces et les apps en plein écran.
+- **Délai d'apparition réglable** : un curseur dans les Réglages ajuste le délai entre le contact avec le bord de l'écran et l'affichage des languettes, de 0 à 5 secondes (`0` affiche immédiatement). Quitter le bord avant la fin du délai annule l'apparition.
+- **Tirage progressif** : survoler le bord affiche les libellés sans ouvrir la note. Maintenir sur une languette tire le tiroir progressivement jusqu'à révéler la note. Cliquer sur une languette l'ouvre directement, et sortir annule le tirage.
+- **Côté gauche ou droit** : choisir le côté dans les Réglages, le menu de la barre des menus ou en glissant la poignée du rail. Le choix est conservé et normalisé sur un bord vertical.
+- **Éditeur de texte riche** : gras, italique, souligné, barré, listes à puces et numérotées, alignement des paragraphes, liens cliquables et persistance RTF. Raccourcis `Cmd + B`, `I`, `U` et `Shift + X`.
+- **Orthographe et grammaire** : vérification continue de l'orthographe et de la grammaire, correction orthographique automatique et identification automatique de la langue pour les notes mêlant français et anglais.
+- **Tâches et Apple Rappels** : échéances, priorité faible, moyenne ou haute, ajout en ligne, synchronisation de l'état terminé et liste dédiée `Dopamine` via EventKit avec mises à jour événementielles et correspondance des priorités.
+- **Synchronisation Apple Notes** : dossier dédié `Dopamine` optionnel avec détection des changements par SHA-256 et résolution des conflits (Mac, Notes ou les deux).
+- **Plusieurs notes, archive et recherche** : créer, réordonner, archiver et rechercher des notes depuis un tiroir flottant ou la fenêtre de recherche.
+- **Dictée vocale** : dictée locale via le framework Speech, sur l'appareil quand c'est disponible.
+- **Lancement au démarrage** : option `SMAppService` dans les Réglages, reflétant l'état système réel.
+- **Coffre local chiffré** : AES-256-GCM dans `~/Library/Application Support/Dopamine/vault.enc`, clé stockée sous `com.infinition.dopamine.vault` dans le Trousseau de session.
+- **Interface bilingue** : français et anglais avec changement à chaud, pluriels et dates localisés, et test de parité sur `locales/en.json` et `locales/fr.json`.
 
-<p align="center">
-  <img src="docs/screenshots/drawer.png" width="320" alt="Tiroir de note Dopamine sur le bord droit de l'écran">
-</p>
+<div align="center">
+<img src="docs/screenshots/settings.png" alt="Réglages généraux Dopamine avec choix du bord, curseur de délai d'apparition et lancement à l'ouverture de session" width="560">
+</div>
+
+<p align="center"><i>Réglages généraux : bord de l'écran, délai d'apparition (0 à 5 secondes), lancement à l'ouverture de session, taille du texte et langue.</i></p>
 
 ### Raccourcis
 
@@ -148,82 +172,66 @@ Dopamine est une application de barre des menus construite avec SwiftUI et AppKi
 | Démarrer / arrêter la dictée locale | `Ctrl + Option + Espace` |
 | Nouvelle note | `Option + N` |
 | Gras / italique / souligné | `Cmd + B` / `I` / `U` |
-| Déplacer le rail | Glisser la poignée du rail |
-| Afficher les languettes et tirer une note | Survoler le rail, puis maintenir sur une languette |
+| Barré | `Cmd + Shift + X` |
+| Déplacer le rail de l'autre côté | Glisser la poignée du rail |
+| Afficher les languettes et tirer une note | Approcher le bord de l'écran, puis maintenir sur une languette |
 
 Les raccourcis globaux utilisent les hot keys Carbon et ne demandent pas la permission Accessibilité.
 
-### Installation
+### Installation (macOS 14+)
 
-Télécharger le dernier DMG ou ZIP de la release, copier `Dopamine.app` dans `/Applications`, puis retirer l'attribut de quarantaine car la signature est ad-hoc :
+1. Téléchargez `Dopamine-x.y.z-macos-arm64.dmg` (ou `.zip`) depuis la page [Releases](https://github.com/infinition/dopamine/releases).
+2. Glissez `Dopamine.app` dans `/Applications`.
+3. L'application open source étant signée en ad-hoc sans certificat Apple Developer payant, retirez l'attribut de quarantaine macOS une seule fois dans le Terminal :
+   ```bash
+   xattr -cr /Applications/Dopamine.app
+   ```
+4. Lancez `Dopamine.app`. Elle reste dans la barre des menus ; approchez le curseur du bord gauche ou droit de l'écran pour révéler les languettes, ou appuyez sur `Option + A` pour ouvrir le tiroir.
+5. Activez la synchronisation Apple Notes ou Apple Rappels dans les Réglages si besoin. macOS demande les permissions correspondantes uniquement lorsque la fonction est activée. Après une mise à jour ad-hoc, réinitialisez les permissions obsolètes si macOS conserve une ancienne décision :
+   ```bash
+   tccutil reset Reminders com.infinition.Dopamine
+   tccutil reset AppleEvents com.infinition.Dopamine
+   tccutil reset SpeechRecognition com.infinition.Dopamine
+   tccutil reset Microphone com.infinition.Dopamine
+   ```
 
-```bash
-xattr -cr /Applications/Dopamine.app
-open /Applications/Dopamine.app
-```
+### Compiler depuis les sources
 
-Dopamine apparaît dans la barre des menus. Cliquer sur l'icône pour ouvrir le menu, ou appuyer sur `Option + A` pour afficher le tiroir de notes.
-
-Les permissions système (Rappels, Automatisation pour Apple Notes, Reconnaissance vocale, Microphone) sont demandées uniquement quand la fonction correspondante est activée. Après une réinstallation avec une nouvelle signature, les réinitialiser si macOS conserve une décision obsolète :
-
-```bash
-tccutil reset Reminders com.infinition.Dopamine
-tccutil reset AppleEvents com.infinition.Dopamine
-tccutil reset SpeechRecognition com.infinition.Dopamine
-tccutil reset Microphone com.infinition.Dopamine
-```
-
-### Compilation depuis les sources
-
-Prérequis : macOS 14 ou plus récent, outils en ligne de commande Xcode avec Swift 5.9 ou plus récent.
+Prérequis : macOS 14+ et les outils en ligne de commande Xcode (`swift` 5.9+).
 
 ```bash
+git clone https://github.com/infinition/dopamine.git
+cd dopamine
 swift test
-./scripts/build_app.sh
+./scripts/build_app.sh --launch
 ```
 
-Le script compile le binaire release, génère l'icône si elle manque, assemble `dist/Dopamine.app`, copie les ressources de localisation, signe en ad-hoc avec `--identifier com.infinition.Dopamine` et lance l'application. Options :
+Le script compile le binaire release, copie les ressources et les localisations, assemble `dist/Dopamine.app` et signe en ad-hoc avec `--identifier com.infinition.Dopamine`. Options :
 
 ```bash
-./scripts/build_app.sh --install        # copie dans /Applications, retire la quarantaine, lance
-./scripts/build_app.sh --dmg            # crée aussi dist/Dopamine-2.0.0.dmg
-./scripts/build_app.sh --no-launch      # compilation seule
+./scripts/build_app.sh --install        # copie dans /Applications et retire la quarantaine
+./scripts/build_app.sh --launch         # lance dist/Dopamine.app
+./scripts/build_app.sh --dmg            # génère le DMG, le ZIP et checksums-sha256.txt
+VERSION=2.0.0 ./scripts/build_app.sh --dmg
 ```
 
-`build_app.sh` à la racine du dépôt redirige vers `scripts/build_app.sh`.
+`build_app.sh` à la racine du dépôt redirige vers `scripts/build_app.sh`. Les builds de release produisent :
+
+- `dist/Dopamine-<version>-macos-arm64.dmg`
+- `dist/Dopamine-<version>-macos-arm64.zip`
+- `dist/checksums-sha256.txt`
 
 ### Architecture
 
-```
-Sources/Dopamine/
-  App/DopamineApp.swift          Icône de barre des menus, menu principal, délégué
-  App/DopamineStore.swift        État observable, notes, orchestration de synchro, tâches
-  Models/StickyNote.swift        Modèles note, tâche, réglages
-  Services/VaultStorage.swift    Coffre AES-256-GCM et clé Trousseau
-  Services/AppleNotesSync.swift  Pont AppleScript vers Apple Notes
-  Services/RemindersSync.swift   Synchro Rappels via EventKit
-  Services/VoiceDictationService.swift  Dictée Speech + AVAudioEngine
-  Services/GlobalHotKeyManager.swift    Hot keys globaux Carbon
-  Views/EdgeTabsView.swift       Rail et libellés
-  Views/StickyDrawerView.swift   Tiroir de note, tâches, bannière de conflit
-  Views/RichTextEditor.swift     Éditeur riche NSTextView
-  Views/SearchWindowView.swift   Fenêtre recherche et réglages
-  Views/VisualEffectBlur.swift   Enveloppe vibrancy
-  Windows/EdgePanelController.swift     Panneau flottant et disposition en bord d'écran
-  Localization/L10n.swift        Localisation à chaud, pluriels, dates
-locales/en.json, locales/fr.json  Chaînes d'interface, parité vérifiée par tests
-Resources/*.lproj/InfoPlist.strings  Descriptions d'usage localisées
-scripts/generate_icon.swift      Générateur d'icône squircle (.icns via iconutil)
-scripts/build_app.sh             Bundle app, signature, DMG, installation
-Tests/DopamineTests/             Tests de parité de localisation et de formatage
-```
-
-Le coffre est stocké dans `~/Library/Application Support/Dopamine/vault.enc`. La clé de chiffrement reste dans le Trousseau de session sous le service `com.infinition.dopamine.vault`.
+- `Sources/Dopamine/App` : `DopamineApp` (icône de barre des menus, menu de statut, sous-menu de côté, délégué) et `DopamineStore` (état observable, persistance, orchestration des synchros, login item).
+- `Sources/Dopamine/Models` : `StickyNote`, `TaskItem` avec échéance et priorité, `TaskPriority`, `ScreenEdge` avec normalisation sur un bord vertical, et `AppSettings` rétrocompatible.
+- `Sources/Dopamine/Services` : `VaultStorage` (AES-256-GCM et clé Trousseau), `AppleNotesSync` (pont AppleScript), `RemindersSync` (EventKit et priorité), `VoiceDictationService` (Speech et AVAudioEngine) et `GlobalHotKeyManager`.
+- `Sources/Dopamine/Views` : `EdgeTabsView` (rail masqué et languettes accrochées), `StickyDrawerView` (éditeur, barre de mise en forme, tâches, priorités), `RichTextEditor` (`NSTextView` avec listes, alignement et vérification orthographique), `SearchWindowView` (recherche et réglages) et `VisualEffectBlur`.
+- `Sources/Dopamine/Windows` : `EdgePanelController` (panneau masqué au repos, bandes de déclenchement de 4 px sur tout le bord, délai d'apparition réglable, hystérésis de survol, géométrie de tirage progressif).
+- `Sources/Dopamine/Localization` et `locales/` : tables externalisées `en.json` et `fr.json` avec parité vérifiée par tests.
+- `Tests/DopamineTests` : parité de localisation, mise en forme riche, correspondance des priorités et décodage rétrocompatible.
+- `.github/workflows` : CI (tests et build release) et Release (DMG, ZIP et checksums sur tag).
 
 ### Mention légale
 
-Dopamine est un projet open source indépendant. Il n'est ni affilié, ni approuvé, ni sponsorisé par Apple Inc. Apple, macOS, Apple Notes et Apple Rappels sont des marques d'Apple Inc. Les autres noms appartiennent à leurs propriétaires respectifs.
-
-### Licence
-
-MIT, voir [LICENSE](LICENSE). Copyright (c) 2026 infinition.
+Dopamine est un projet open source indépendant sous [licence MIT](LICENSE). Il n'est ni affilié, ni approuvé, ni sponsorisé par Apple Inc. Apple, macOS, Apple Notes et Apple Rappels sont des marques d'Apple Inc. Les autres noms appartiennent à leurs propriétaires respectifs.
