@@ -43,7 +43,7 @@ Data stays on the Mac in an AES-256-GCM vault whose key lives in the macOS Keych
 - **Spelling and grammar**: continuous spell checking, grammar checking, automatic spelling correction, and automatic language identification for mixed English and French notes.
 - **Tasks and Apple Reminders**: due dates, low/medium/high priority flags, inline task entry, completion sync, and a dedicated `Dopamine` list through EventKit with event-driven updates and priority mapping. A quick reminder button opens a calendar with date and time fields, one-click presets for in one hour, tonight, and tomorrow morning, and creates a linked Apple Reminder with an alert.
 - **New note picker**: the new note button opens a picker to create a blank note or search, preview, and pin an existing Apple Note to Dopamine.
-- **Apple Notes sync**: optional dedicated `Dopamine` folder with SHA-256 change detection and conflict resolution (Mac, Notes, or both).
+- **Apple Notes sync**: optional dedicated `Dopamine` folder for new notes, with in-place updates for notes imported from any iCloud or local folder, SHA-256 change detection, and conflict resolution (Mac, Notes, or both).
 - **Multiple notes, remove, and search**: create, reorder, remove notes from Dopamine while keeping them in Apple Notes, and search notes from a compact floating drawer or the search window.
 - **Voice dictation**: local dictation through the Speech framework, on-device when available.
 - **Launch at login**: optional `SMAppService` login item toggle in Settings, reflecting the live system status.
@@ -154,7 +154,7 @@ Les données restent sur le Mac dans un coffre AES-256-GCM dont la clé est stoc
 - **Orthographe et grammaire** : vérification continue de l'orthographe et de la grammaire, correction orthographique automatique et identification automatique de la langue pour les notes mêlant français et anglais.
 - **Tâches et Apple Rappels** : échéances, priorité faible, moyenne ou haute, ajout en ligne, synchronisation de l'état terminé et liste dédiée `Dopamine` via EventKit avec mises à jour événementielles et correspondance des priorités. Un bouton de rappel rapide ouvre un calendrier avec date et heure, des raccourcis en un clic pour dans une heure, ce soir et demain matin, et crée un rappel Apple lié avec une alerte.
 - **Sélecteur de nouvelle note** : le bouton nouvelle note ouvre un sélecteur pour créer une note vide ou rechercher, prévisualiser et épingler une note Apple Notes existante à Dopamine.
-- **Synchronisation Apple Notes** : dossier dédié `Dopamine` optionnel avec détection des changements par SHA-256 et résolution des conflits (Mac, Notes ou les deux).
+- **Synchronisation Apple Notes** : dossier dédié `Dopamine` optionnel pour les nouvelles notes, avec mises à jour sur place pour les notes importées depuis n'importe quel dossier iCloud ou local, détection des changements par SHA-256 et résolution des conflits (Mac, Notes ou les deux).
 - **Plusieurs notes, retrait et recherche** : créer, réordonner, retirer des notes de Dopamine tout en les conservant dans Apple Notes, et rechercher des notes depuis un tiroir flottant ou la fenêtre de recherche.
 - **Dictée vocale** : dictée locale via le framework Speech, sur l'appareil quand c'est disponible.
 - **Lancement au démarrage** : option `SMAppService` dans les Réglages, reflétant l'état système réel.

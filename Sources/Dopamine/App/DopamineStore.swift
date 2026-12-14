@@ -289,7 +289,10 @@ final class DopamineStore {
         let split = AppleNotesSync.splitTitleAndBody(title: summary.title, plainText: plainText)
         let title = split.title.isEmpty ? tr("note.untitled") : split.title
         let nextColor = NoteAccent.allCases[notes.count % NoteAccent.allCases.count]
-        let note = StickyNote(title: title, body: split.body, accent: nextColor, isPinned: true)
+        var note = StickyNote(title: title, body: split.body, accent: nextColor, isPinned: true)
+        note.appleNoteID = summary.id
+        note.lastSyncedBodyHash = Self.hash(split.body)
+        note.lastSyncedTitleHash = Self.hash(title)
         notes.append(note)
         openNote(note.id)
         persist()

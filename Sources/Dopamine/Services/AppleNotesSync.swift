@@ -56,22 +56,29 @@ actor AppleNotesSync {
             set noteTitle to item 2 of argv
             set noteBody to item 3 of argv
             set targetID to item 4 of argv
+            set htmlBody to "<h1>" & noteTitle & "</h1><br>" & noteBody
 
             tell application "Notes"
-                if not (exists folder targetFolderName) then
-                    make new folder with properties {name:targetFolderName}
-                end if
-                set targetFolder to folder targetFolderName
-
                 if targetID is not "" then
+                    set existingNote to note id targetID
+                    set body of existingNote to htmlBody
+                    return id of existingNote
+                end if
+
+                set targetFolder to missing value
+                try
+                    set targetFolder to folder targetFolderName of account "iCloud"
+                end try
+                if targetFolder is missing value then
                     try
-                        set existingNote to note id targetID of targetFolder
-                        set body of existingNote to "<h1>" & noteTitle & "</h1><br>" & noteBody
-                        return id of existingNote
+                        set targetFolder to folder targetFolderName
                     end try
                 end if
+                if targetFolder is missing value then
+                    set targetFolder to make new folder with properties {name:targetFolderName}
+                end if
 
-                set createdNote to make new note at targetFolder with properties {body:"<h1>" & noteTitle & "</h1><br>" & noteBody}
+                set createdNote to make new note at targetFolder with properties {body:htmlBody}
                 return id of createdNote
             end tell
         end run
@@ -86,26 +93,18 @@ actor AppleNotesSync {
     func fetchPlainText(noteID: String) async -> String? {
         let script = """
         on run argv
-            set targetFolderName to item 1 of argv
-            set targetID to item 2 of argv
+            set targetID to item 1 of argv
             tell application "Notes"
-                if not (exists folder targetFolderName) then return ""
-                set targetFolder to folder targetFolderName
-                try
-                    set n to note id targetID of targetFolder
-                    return plaintext of n
-                on error
-                    return ""
-                end try
+                set n to note id targetID
+                return plaintext of n
             end tell
         end run
         """
-        guard let raw = runOSAScript(script, args: [folderName, noteID]) else { return nil }
+        guard let raw = runOSAScript(script, args: [noteID]) else { return nil }
         let lines = raw.components(separatedBy: .newlines)
         guard lines.count > 1 else { return "" }
         return lines.dropFirst().joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
     }
-
 
     func listNotes(limit: Int = 1000) async -> [AppleNoteSummary]? {
         let script = """
@@ -121,7 +120,8 @@ actor AppleNotesSync {
                     set noteTitle to name of n
                     set noteFolder to ""
                     try
-                        set noteFolder to name of container of n
+                        set folderRef to container of n
+                        set noteFolder to name of folderRef
                     end try
                     if noteTitle is missing value then set noteTitle to ""
                     if noteFolder is missing value then set noteFolder to ""
@@ -148,17 +148,12 @@ actor AppleNotesSync {
         on run argv
             set targetID to item 1 of argv
             tell application "Notes"
-                repeat with f in folders
-                    try
-                        return plaintext of (note id targetID of f)
-                    end try
-                end repeat
-                error "Note not found"
+                set n to note id targetID
+                return plaintext of n
             end tell
         end run
         """
-        guard let raw = runOSAScript(script, args: [noteID]) else { return nil }
-        return raw
+        return runOSAScript(script, args: [noteID])
     }
 
     private func runOSAScript(_ source: String, args: [String]) -> String? {
