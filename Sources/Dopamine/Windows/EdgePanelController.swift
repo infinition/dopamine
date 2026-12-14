@@ -287,6 +287,11 @@ final class EdgePanelController {
         return zone.contains(location)
     }
 
+    static func closeDelay(drawerOpen: Bool, configured: Double) -> TimeInterval {
+        let clamped = min(max(configured, 0), 5)
+        return drawerOpen ? max(0.35, clamped) : clamped
+    }
+
     private func refreshHoverState() {
         let location = NSEvent.mouseLocation
         let inside: Bool
@@ -331,17 +336,33 @@ final class EdgePanelController {
             revealWorkItem?.cancel()
             revealWorkItem = nil
             store.cancelTabPull()
-            if store.isRailHovered {
+            scheduleClose()
+        }
+    }
+
+    private func scheduleClose() {
+        closeWorkItem?.cancel()
+        closeWorkItem = nil
+        guard store.isDrawerOpen || store.isRailHovered else { return }
+        let delay = Self.closeDelay(
+            drawerOpen: store.isDrawerOpen,
+            configured: store.settings.edgeHideDelay
+        )
+        let item = DispatchWorkItem { [weak self] in
+            guard let self, !self.pointerInside else { return }
+            self.closeWorkItem = nil
+            if self.store.isRailHovered {
                 withAnimation(.spring(response: 0.22, dampingFraction: 0.86)) {
-                    store.isRailHovered = false
+                    self.store.isRailHovered = false
                 }
             }
-            let item = DispatchWorkItem { [weak self] in
-                self?.store.closeDrawerIfUnpinned()
-            }
-            closeWorkItem?.cancel()
-            closeWorkItem = item
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: item)
+            self.store.closeDrawerIfUnpinned()
+        }
+        closeWorkItem = item
+        if delay <= 0.001 {
+            item.perform()
+        } else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
         }
     }
 

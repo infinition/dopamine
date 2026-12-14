@@ -146,6 +146,11 @@ struct SearchWindowView: View {
             }
             .onChange(of: store.settings.edgeRevealDelay) { _, _ in store.persist() }
 
+            Slider(value: $store.settings.edgeHideDelay, in: 0...5, step: 0.25) {
+                Text(tr("settings.general.edge_hide_delay", trDecimal(store.settings.edgeHideDelay, fractionDigits: 2)))
+            }
+            .onChange(of: store.settings.edgeHideDelay) { _, _ in store.persist() }
+
             Toggle(tr("settings.general.hover"), isOn: $store.settings.hoverToOpen)
                 .onChange(of: store.settings.hoverToOpen) { _, newValue in
                     store.persist()

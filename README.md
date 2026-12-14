@@ -36,6 +36,7 @@ Data stays on the Mac in an AES-256-GCM vault whose key lives in the macOS Keych
 
 - **Hidden edge tabs**: the panel is a transparent non-activating window at rest, with no visible tab or rail. Moving the cursor to the chosen screen edge reveals the note tabs; moving away hides them again. The panel follows every Space and full-screen app.
 - **Configurable edge reveal delay**: a settings slider adjusts the delay between touching the screen edge and showing the tabs from 0 to 5 seconds (`0` reveals immediately). Leaving the edge before the delay cancels the reveal.
+- **Configurable close delay**: a second slider adjusts how long the tabs or open note stay visible after the cursor leaves, from 0 to 5 seconds (`0` keeps the immediate close).
 - **Progressive pull interaction**: hovering the edge shows the labels without opening the note. Tabs zoom, brighten, and lift slightly on hover. Holding on a selected tab pulls the drawer open smoothly until the note appears; clicking a tab opens it directly, and an exit cancels the pull.
 - **Left or right side**: choose the side from Settings or the status menu. The choice is persisted and normalized to a vertical edge.
 - **Rich text editor**: bold, italic, underline, strikethrough, bulleted and numbered lists, paragraph alignment, clickable links, and RTF persistence. Keyboard shortcuts cover `Cmd + B`, `I`, `U`, and `Shift + X`.
@@ -146,6 +147,7 @@ Les données restent sur le Mac dans un coffre AES-256-GCM dont la clé est stoc
 
 - **Languettes masquées au repos** : le panneau est une fenêtre transparente non activante au repos, sans languette ni rail visible. Approcher le curseur du bord choisi révèle les languettes ; s'éloigner les masque à nouveau. Le panneau suit tous les Spaces et les apps en plein écran.
 - **Délai d'apparition réglable** : un curseur dans les Réglages ajuste le délai entre le contact avec le bord de l'écran et l'affichage des languettes, de 0 à 5 secondes (`0` affiche immédiatement). Quitter le bord avant la fin du délai annule l'apparition.
+- **Délai de fermeture réglable** : un second curseur ajuste le temps pendant lequel les languettes ou la note ouverte restent visibles après la sortie du curseur, de 0 à 5 secondes (`0` conserve la fermeture immédiate).
 - **Tirage progressif** : survoler le bord affiche les libellés sans ouvrir la note. Les languettes zooment, s'éclairent et se soulèvent légèrement au survol. Maintenir sur une languette tire le tiroir progressivement jusqu'à révéler la note ; cliquer sur une languette l'ouvre directement, et sortir annule le tirage.
 - **Côté gauche ou droit** : choisir le côté dans les Réglages ou le menu de la barre des menus. Le choix est conservé et normalisé sur un bord vertical.
 - **Éditeur de texte riche** : gras, italique, souligné, barré, listes à puces et numérotées, alignement des paragraphes, liens cliquables et persistance RTF. Raccourcis `Cmd + B`, `I`, `U` et `Shift + X`.

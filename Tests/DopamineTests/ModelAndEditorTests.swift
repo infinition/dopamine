@@ -18,15 +18,31 @@ final class ModelAndEditorTests: XCTestCase {
         XCTAssertEqual(legacy.edge, .right)
         XCTAssertFalse(legacy.launchAtLogin)
 
-        let side = try JSONDecoder().decode(AppSettings.self, from: Data("{\"edge\":\"left\",\"launchAtLogin\":true,\"edgeRevealDelay\":2.25}".utf8))
+        let side = try JSONDecoder().decode(AppSettings.self, from: Data("{\"edge\":\"left\",\"launchAtLogin\":true,\"edgeRevealDelay\":2.25,\"edgeHideDelay\":1.75}".utf8))
         XCTAssertEqual(side.edge, .left)
         XCTAssertTrue(side.launchAtLogin)
         XCTAssertEqual(side.edgeRevealDelay, 2.25, accuracy: 0.001)
+        XCTAssertEqual(side.edgeHideDelay, 1.75, accuracy: 0.001)
+        XCTAssertEqual(legacy.edgeHideDelay, 0, accuracy: 0.001)
 
         let clampedHigh = try JSONDecoder().decode(AppSettings.self, from: Data("{\"edgeRevealDelay\":99}".utf8))
         XCTAssertEqual(clampedHigh.edgeRevealDelay, 5, accuracy: 0.001)
         let clampedLow = try JSONDecoder().decode(AppSettings.self, from: Data("{\"edgeRevealDelay\":-3}".utf8))
         XCTAssertEqual(clampedLow.edgeRevealDelay, 0, accuracy: 0.001)
+
+        let hideHigh = try JSONDecoder().decode(AppSettings.self, from: Data("{\"edgeHideDelay\":99}".utf8))
+        XCTAssertEqual(hideHigh.edgeHideDelay, 5, accuracy: 0.001)
+        let hideLow = try JSONDecoder().decode(AppSettings.self, from: Data("{\"edgeHideDelay\":-2}".utf8))
+        XCTAssertEqual(hideLow.edgeHideDelay, 0, accuracy: 0.001)
+    }
+
+    func testEdgeCloseDelayMapping() {
+        XCTAssertEqual(EdgePanelController.closeDelay(drawerOpen: true, configured: 0), 0.35, accuracy: 0.001)
+        XCTAssertEqual(EdgePanelController.closeDelay(drawerOpen: true, configured: 0.25), 0.35, accuracy: 0.001)
+        XCTAssertEqual(EdgePanelController.closeDelay(drawerOpen: true, configured: 2), 2, accuracy: 0.001)
+        XCTAssertEqual(EdgePanelController.closeDelay(drawerOpen: true, configured: 9), 5, accuracy: 0.001)
+        XCTAssertEqual(EdgePanelController.closeDelay(drawerOpen: false, configured: 0), 0, accuracy: 0.001)
+        XCTAssertEqual(EdgePanelController.closeDelay(drawerOpen: false, configured: 3.5), 3.5, accuracy: 0.001)
     }
 
     func testPriorityEventKitMapping() {

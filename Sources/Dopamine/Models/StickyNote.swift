@@ -163,12 +163,13 @@ struct AppSettings: Codable {
     var syncAppleReminders: Bool = false
     var hoverToOpen: Bool = true
     var edgeRevealDelay: Double = 0
+    var edgeHideDelay: Double = 0
     var launchAtLogin: Bool = false
     var fontSize: Double = 13.5
     var language: AppLanguage = .system
 
     enum CodingKeys: String, CodingKey {
-        case edge, syncAppleNotes, syncAppleReminders, hoverToOpen, edgeRevealDelay, launchAtLogin, fontSize, language
+        case edge, syncAppleNotes, syncAppleReminders, hoverToOpen, edgeRevealDelay, edgeHideDelay, launchAtLogin, fontSize, language
     }
 
     init() {}
@@ -182,6 +183,8 @@ struct AppSettings: Codable {
         hoverToOpen = try container.decodeIfPresent(Bool.self, forKey: .hoverToOpen) ?? true
         let decodedDelay = try container.decodeIfPresent(Double.self, forKey: .edgeRevealDelay) ?? 0
         edgeRevealDelay = min(max(decodedDelay, 0), 5)
+        let decodedHideDelay = try container.decodeIfPresent(Double.self, forKey: .edgeHideDelay) ?? 0
+        edgeHideDelay = min(max(decodedHideDelay, 0), 5)
         launchAtLogin = try container.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? false
         fontSize = try container.decodeIfPresent(Double.self, forKey: .fontSize) ?? 13.5
         language = try container.decodeIfPresent(AppLanguage.self, forKey: .language) ?? .system
