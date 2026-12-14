@@ -163,6 +163,26 @@ final class ModelAndEditorTests: XCTestCase {
         XCTAssertEqual(style?.headIndent, RichListSupport.textIndent)
     }
 
+
+    func testQuickReminderPresets() {
+        let calendar = Calendar.current
+        let afternoon = calendar.date(from: DateComponents(year: 2026, month: 12, day: 14, hour: 14, minute: 30))!
+        let tonightSameDay = QuickReminderPopover.tonight(from: afternoon)
+        XCTAssertEqual(calendar.component(.day, from: tonightSameDay), 14)
+        XCTAssertEqual(calendar.component(.hour, from: tonightSameDay), 18)
+        XCTAssertEqual(calendar.component(.minute, from: tonightSameDay), 0)
+
+        let lateEvening = calendar.date(from: DateComponents(year: 2026, month: 12, day: 14, hour: 19, minute: 0))!
+        let tonightNextDay = QuickReminderPopover.tonight(from: lateEvening)
+        XCTAssertEqual(calendar.component(.day, from: tonightNextDay), 15)
+        XCTAssertEqual(calendar.component(.hour, from: tonightNextDay), 18)
+
+        let tomorrow = QuickReminderPopover.tomorrowMorning(from: afternoon)
+        XCTAssertEqual(calendar.component(.day, from: tomorrow), 15)
+        XCTAssertEqual(calendar.component(.hour, from: tomorrow), 9)
+        XCTAssertEqual(calendar.component(.minute, from: tomorrow), 0)
+    }
+
     func testAppleNoteImportSplitsTitle() {
         let withTitle = AppleNotesSync.splitTitleAndBody(title: "Groceries", plainText: "Groceries\nMilk\nEggs\n")
         XCTAssertEqual(withTitle.title, "Groceries")

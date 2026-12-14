@@ -7,6 +7,7 @@ struct StickyDrawerView: View {
 
     @State private var showColorPicker = false
     @State private var showReminderPicker = false
+    @State private var showQuickReminder = false
     @State private var newTaskTitle = ""
     @State private var newTaskDue = Date().addingTimeInterval(3600)
     @State private var includeDueDate = false
@@ -86,6 +87,23 @@ struct StickyDrawerView: View {
             // Barre d'actions rapides
             HStack(spacing: 12) {
                 Button {
+                    showReminderPicker = false
+                    showQuickReminder.toggle()
+                } label: {
+                    Label(tr("note.quick_reminder"), systemImage: "bell.badge")
+                        .font(.system(size: 11.5, weight: .medium))
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.white.opacity(0.75))
+                .popover(isPresented: $showQuickReminder, arrowEdge: .bottom) {
+                    QuickReminderPopover(noteTitle: current.title) { title, due in
+                        store.addQuickReminder(to: current.id, title: title, due: due)
+                        showQuickReminder = false
+                    }
+                }
+
+                Button {
+                    showQuickReminder = false
                     showReminderPicker.toggle()
                 } label: {
                     Label(tr("note.add_task"), systemImage: "checkmark.square")

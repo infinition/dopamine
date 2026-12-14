@@ -109,5 +109,15 @@
   "picker.import_error": "Could not import this note.",
   "picker.preview_placeholder": "Select a note to preview its content.",
   "picker.preview_empty": "This note is empty.",
-  "picker.in_folder": "in %@"
+  "picker.in_folder": "in %@",
+  "note.quick_reminder": "Reminder",
+  "reminder.quick_title": "Quick reminder",
+  "reminder.title_placeholder": "Reminder title",
+  "reminder.date": "Date",
+  "reminder.time": "Time",
+  "reminder.create": "Create reminder",
+  "reminder.in_one_hour": "In 1 hour",
+  "reminder.tonight": "Tonight 6 PM",
+  "reminder.tomorrow_morning": "Tomorrow 9 AM",
+  "reminder.linked_hint": "Adds a task to the note and creates an Apple Reminder with an alert."
 }

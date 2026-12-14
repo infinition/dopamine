@@ -328,6 +328,31 @@ final class DopamineStore {
         scheduleNotesPush(for: copy.id)
     }
 
+    func addQuickReminder(to noteID: UUID, title: String, due: Date) {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              let idx = notes.firstIndex(where: { $0.id == noteID }) else { return }
+        let taskID = UUID()
+        let item = TaskItem(id: taskID, title: trimmed, dueDate: due, priority: .none)
+        notes[idx].tasks.append(item)
+        persist()
+        scheduleNextDueTimer()
+
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            let granted = await self.remindersSync.requestAccess()
+            guard granted else { return }
+            guard let nIdx = self.notes.firstIndex(where: { $0.id == noteID }),
+                  let tIdx = self.notes[nIdx].tasks.firstIndex(where: { $0.id == taskID }) else { return }
+            let task = self.notes[nIdx].tasks[tIdx]
+            guard task.ekIdentifier == nil else { return }
+            if let ekID = self.remindersSync.upsert(task: task, noteTitle: self.notes[nIdx].title) {
+                self.notes[nIdx].tasks[tIdx].ekIdentifier = ekID
+                self.persist()
+            }
+        }
+    }
+
     func addTask(to noteID: UUID, title: String = "", due: Date? = nil, priority: TaskPriority = .none) {
         guard let idx = notes.firstIndex(where: { $0.id == noteID }) else { return }
         var item = TaskItem(title: title, dueDate: due, priority: priority)

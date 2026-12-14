@@ -32,7 +32,7 @@
     <key>NSHumanReadableCopyright</key>
     <string>Copyright (c) 2026 infinition</string>
     <key>NSRemindersFullAccessUsageDescription</key>
-    <string>Dopamine syncs your tasks and due dates with your Apple Reminders list.</string>
+    <string>Dopamine syncs your tasks and creates quick reminders with due dates and alerts in Apple Reminders.</string>
     <key>NSAppleEventsUsageDescription</key>
     <string>Dopamine syncs your notes with the Dopamine folder in Apple Notes and can import an existing note when you choose it.</string>
     <key>NSSpeechRecognitionUsageDescription</key>

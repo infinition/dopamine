@@ -109,5 +109,15 @@
   "picker.import_error": "Impossible d'importer cette note.",
   "picker.preview_placeholder": "Sélectionnez une note pour afficher son contenu.",
   "picker.preview_empty": "Cette note est vide.",
-  "picker.in_folder": "dans %@"
+  "picker.in_folder": "dans %@",
+  "note.quick_reminder": "Rappel",
+  "reminder.quick_title": "Rappel rapide",
+  "reminder.title_placeholder": "Titre du rappel",
+  "reminder.date": "Date",
+  "reminder.time": "Heure",
+  "reminder.create": "Créer le rappel",
+  "reminder.in_one_hour": "Dans 1 heure",
+  "reminder.tonight": "Ce soir 18 h",
+  "reminder.tomorrow_morning": "Demain 9 h",
+  "reminder.linked_hint": "Ajoute une tâche à la note et crée un rappel Apple avec une alerte."
 }
