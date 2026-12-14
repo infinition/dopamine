@@ -47,6 +47,7 @@ struct EdgeTabShape: Shape {
 struct EdgeOverlayContainer: View {
     @Bindable var store: DopamineStore
     var onLayoutNeedUpdate: () -> Void
+    var onPopupStateChange: () -> Void
     var onOpenSearch: () -> Void
     var onOpenNewNotePicker: () -> Void
 
@@ -73,6 +74,9 @@ struct EdgeOverlayContainer: View {
         }
         .onChange(of: store.activeNotes.count) { _, _ in
             onLayoutNeedUpdate()
+        }
+        .onChange(of: store.isTransientPopupOpen) { _, _ in
+            onPopupStateChange()
         }
     }
 

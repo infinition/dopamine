@@ -2,6 +2,13 @@ import Foundation
 import EventKit
 
 final class RemindersSync {
+    struct RemoteState: Equatable {
+        var title: String
+        var completed: Bool
+        var due: Date?
+        var priority: TaskPriority
+    }
+
     private let store = EKEventStore()
     private let listTitle = "Dopamine"
     private var changeObserver: NSObjectProtocol?
@@ -105,15 +112,24 @@ final class RemindersSync {
         }
     }
 
-    func fetchCompletionStates() async -> [String: (title: String, completed: Bool, due: Date?, priority: TaskPriority)] {
-        guard hasAccess, let calendar = getOrCreateCalendar() else { return [:] }
+    func fetchRemoteStates() async -> [String: RemoteState]? {
+        guard hasAccess, let calendar = getOrCreateCalendar() else { return nil }
         let predicate = store.predicateForReminders(in: [calendar])
         return await withCheckedContinuation { continuation in
             store.fetchReminders(matching: predicate) { reminders in
-                var map: [String: (String, Bool, Date?, TaskPriority)] = [:]
-                for r in reminders ?? [] {
+                guard let reminders else {
+                    continuation.resume(returning: nil)
+                    return
+                }
+                var map: [String: RemoteState] = [:]
+                for r in reminders {
                     let due = r.dueDateComponents.flatMap { Calendar.current.date(from: $0) }
-                    map[r.calendarItemIdentifier] = (r.title ?? "", r.isCompleted, due, TaskPriority(eventKitPriority: r.priority))
+                    map[r.calendarItemIdentifier] = RemoteState(
+                        title: r.title ?? "",
+                        completed: r.isCompleted,
+                        due: due,
+                        priority: TaskPriority(eventKitPriority: r.priority)
+                    )
                 }
                 continuation.resume(returning: map)
             }

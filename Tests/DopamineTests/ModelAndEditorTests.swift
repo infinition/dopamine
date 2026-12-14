@@ -183,6 +183,39 @@ final class ModelAndEditorTests: XCTestCase {
     }
 
 
+    func testReminderReconciliationRemovesDeletedTasksAndUpdatesLinked() {
+        let due = Date(timeIntervalSince1970: 1_800_000_000)
+        var notes = [
+            StickyNote(
+                title: "Plan",
+                tasks: [
+                    TaskItem(title: "Keep", ekIdentifier: "linked-1"),
+                    TaskItem(title: "Removed in Reminders", ekIdentifier: "linked-2"),
+                    TaskItem(title: "Local only")
+                ]
+            )
+        ]
+        let states: [String: RemindersSync.RemoteState] = [
+            "linked-1": RemindersSync.RemoteState(
+                title: "Keep updated",
+                completed: true,
+                due: due,
+                priority: .high
+            )
+        ]
+        let changed = DopamineStore.reconcileLinkedTasks(in: &notes, with: states)
+        XCTAssertTrue(changed)
+        XCTAssertEqual(notes[0].tasks.map(\.title), ["Keep updated", "Local only"])
+        XCTAssertEqual(notes[0].tasks[0].ekIdentifier, "linked-1")
+        XCTAssertTrue(notes[0].tasks[0].isCompleted)
+        XCTAssertEqual(notes[0].tasks[0].dueDate, due)
+        XCTAssertEqual(notes[0].tasks[0].priority, .high)
+        XCTAssertNil(notes[0].tasks[1].ekIdentifier)
+
+        let unchanged = DopamineStore.reconcileLinkedTasks(in: &notes, with: states)
+        XCTAssertFalse(unchanged)
+    }
+
     func testQuickReminderPresets() {
         let calendar = Calendar.current
         let afternoon = calendar.date(from: DateComponents(year: 2026, month: 12, day: 14, hour: 14, minute: 30))!

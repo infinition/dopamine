@@ -91,6 +91,9 @@ final class EdgePanelController {
             onLayoutNeedUpdate: { [weak self] in
                 self?.layoutDidChange()
             },
+            onPopupStateChange: { [weak self] in
+                self?.popupStateDidChange()
+            },
             onOpenSearch: openSearchWindow,
             onOpenNewNotePicker: openNewNotePicker
         )
@@ -109,6 +112,13 @@ final class EdgePanelController {
             panel.makeKey()
         }
         reposition(animated: true)
+    }
+
+    private func popupStateDidChange() {
+        if store.isTransientPopupOpen {
+            closeWorkItem?.cancel()
+            closeWorkItem = nil
+        }
     }
 
     /// Reinitialise le survol et replace le panneau apres un changement de bord.
@@ -281,7 +291,11 @@ final class EdgePanelController {
         let location = NSEvent.mouseLocation
         let inside: Bool
         if store.isDrawerOpen {
-            inside = hoverFrame()?.contains(location) ?? false
+            if store.isTransientPopupOpen {
+                inside = true
+            } else {
+                inside = hoverFrame()?.contains(location) ?? false
+            }
         } else if pointerInside && store.isRailHovered {
             inside = (hoverFrame()?.contains(location) ?? false) || edgeTriggerContains(location)
         } else {

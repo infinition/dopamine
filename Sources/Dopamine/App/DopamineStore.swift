@@ -15,6 +15,7 @@ final class DopamineStore {
     var activeNoteID: UUID? = nil
     var isRailHovered: Bool = false
     var isDrawerOpen: Bool = false
+    var isTransientPopupOpen: Bool = false
     var hoveredTabID: UUID? = nil
     var pullingNoteID: UUID? = nil
     var pullProgress: Double = 0
@@ -513,12 +514,12 @@ final class DopamineStore {
     // MARK: - Event-Driven Reminders Sync
 
     func configureRemindersObserver() {
-        if settings.syncAppleReminders {
-            remindersSync.startObservingChanges { [weak self] in
-                Task { @MainActor in
-                    await self?.pullRemindersFromEventKit()
-                }
+        remindersSync.startObservingChanges { [weak self] in
+            Task { @MainActor in
+                await self?.pullRemindersFromEventKit()
             }
+        }
+        if settings.syncAppleReminders {
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 let granted = await self.remindersSync.requestAccess()
@@ -526,8 +527,10 @@ final class DopamineStore {
                 await self.pullRemindersFromEventKit()
                 self.syncAllTasksToReminders()
             }
-        } else {
-            remindersSync.stopObservingChanges()
+        } else if remindersSync.hasAccess {
+            Task { @MainActor [weak self] in
+                await self?.pullRemindersFromEventKit()
+            }
         }
     }
 
@@ -551,30 +554,46 @@ final class DopamineStore {
 
     @MainActor
     private func pullRemindersFromEventKit() async {
-        guard settings.syncAppleReminders, remindersSync.hasAccess else { return }
-        let states = await remindersSync.fetchCompletionStates()
-        var changed = false
-        for nIdx in notes.indices {
-            for tIdx in notes[nIdx].tasks.indices {
-                if let ekID = notes[nIdx].tasks[tIdx].ekIdentifier,
-                   let remote = states[ekID] {
-                    if notes[nIdx].tasks[tIdx].isCompleted != remote.completed ||
-                       notes[nIdx].tasks[tIdx].title != remote.title ||
-                       notes[nIdx].tasks[tIdx].dueDate != remote.due ||
-                       notes[nIdx].tasks[tIdx].priority != remote.priority {
-                        notes[nIdx].tasks[tIdx].isCompleted = remote.completed
-                        notes[nIdx].tasks[tIdx].title = remote.title
-                        notes[nIdx].tasks[tIdx].dueDate = remote.due
-                        notes[nIdx].tasks[tIdx].priority = remote.priority
-                        changed = true
-                    }
-                }
-            }
-        }
+        guard remindersSync.hasAccess else { return }
+        guard let states = await remindersSync.fetchRemoteStates() else { return }
+        let changed = Self.reconcileLinkedTasks(in: &notes, with: states)
         if changed {
             persist()
             scheduleNextDueTimer()
         }
+    }
+
+    @discardableResult
+    static func reconcileLinkedTasks(
+        in notes: inout [StickyNote],
+        with states: [String: RemindersSync.RemoteState]
+    ) -> Bool {
+        var changed = false
+        for nIdx in notes.indices {
+            var tasks = notes[nIdx].tasks
+            for tIdx in tasks.indices.reversed() {
+                guard let ekID = tasks[tIdx].ekIdentifier else { continue }
+                guard let remote = states[ekID] else {
+                    tasks.remove(at: tIdx)
+                    changed = true
+                    continue
+                }
+                if tasks[tIdx].isCompleted != remote.completed ||
+                   tasks[tIdx].title != remote.title ||
+                   tasks[tIdx].dueDate != remote.due ||
+                   tasks[tIdx].priority != remote.priority {
+                    tasks[tIdx].isCompleted = remote.completed
+                    tasks[tIdx].title = remote.title
+                    tasks[tIdx].dueDate = remote.due
+                    tasks[tIdx].priority = remote.priority
+                    changed = true
+                }
+            }
+            if tasks != notes[nIdx].tasks {
+                notes[nIdx].tasks = tasks
+            }
+        }
+        return changed
     }
 
     // MARK: - Adaptive Apple Notes Sync

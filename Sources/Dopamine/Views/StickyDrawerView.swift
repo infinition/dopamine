@@ -14,6 +14,10 @@ struct StickyDrawerView: View {
     @State private var newTaskPriority: TaskPriority = .none
     @State private var editor = RichTextController()
 
+    private var hasPresentedPopover: Bool {
+        showColorPicker || showReminderPicker || showQuickReminder
+    }
+
     private var bindingNote: Binding<StickyNote> {
         Binding(
             get: { store.notes.first(where: { $0.id == note.id }) ?? note },
@@ -372,6 +376,12 @@ struct StickyDrawerView: View {
             color: current.hasDueReminder ? current.accent.color.opacity(0.45) : .black.opacity(0.42),
             radius: current.hasDueReminder ? 18 : 14
         )
+        .onChange(of: hasPresentedPopover) { _, open in
+            store.isTransientPopupOpen = open
+        }
+        .onDisappear {
+            store.isTransientPopupOpen = false
+        }
     }
 
     private var formattingBar: some View {
