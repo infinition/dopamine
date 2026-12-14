@@ -102,7 +102,7 @@ The script builds the release binary, copies resources and localizations, assemb
 ./scripts/build_app.sh --install        # copy to /Applications and clear quarantine
 ./scripts/build_app.sh --launch         # launch dist/Dopamine.app
 ./scripts/build_app.sh --dmg            # package DMG, ZIP, and checksums-sha256.txt
-VERSION=2.1.0 ./scripts/build_app.sh --dmg
+VERSION=2.1.1 ./scripts/build_app.sh --dmg
 ```
 
 `build_app.sh` at the repository root forwards to `scripts/build_app.sh`. Release builds produce:
@@ -212,7 +212,7 @@ Le script compile le binaire release, copie les ressources et les localisations,
 ./scripts/build_app.sh --install        # copie dans /Applications et retire la quarantaine
 ./scripts/build_app.sh --launch         # lance dist/Dopamine.app
 ./scripts/build_app.sh --dmg            # génère le DMG, le ZIP et checksums-sha256.txt
-VERSION=2.1.0 ./scripts/build_app.sh --dmg
+VERSION=2.1.1 ./scripts/build_app.sh --dmg
 ```
 
 `build_app.sh` à la racine du dépôt redirige vers `scripts/build_app.sh`. Les builds de release produisent :
