@@ -36,13 +36,14 @@ Data stays on the Mac in an AES-256-GCM vault whose key lives in the macOS Keych
 
 - **Hidden edge tabs**: the panel is a transparent non-activating window at rest, with no visible tab or rail. Moving the cursor to the chosen screen edge reveals the note tabs; moving away hides them again. The panel follows every Space and full-screen app.
 - **Configurable edge reveal delay**: a settings slider adjusts the delay between touching the screen edge and showing the tabs from 0 to 5 seconds (`0` reveals immediately). Leaving the edge before the delay cancels the reveal.
-- **Progressive pull interaction**: hovering the edge shows the labels without opening the note. Holding on a selected tab pulls the drawer open smoothly until the note appears. Clicking a tab opens it directly, and an exit cancels the pull.
+- **Progressive pull interaction**: hovering the edge shows the labels without opening the note. Tabs zoom, brighten, and lift slightly on hover. Holding on a selected tab pulls the drawer open smoothly until the note appears; clicking a tab opens it directly, and an exit cancels the pull.
 - **Left or right side**: choose the side from Settings or the status menu. The choice is persisted and normalized to a vertical edge.
 - **Rich text editor**: bold, italic, underline, strikethrough, bulleted and numbered lists, paragraph alignment, clickable links, and RTF persistence. Keyboard shortcuts cover `Cmd + B`, `I`, `U`, and `Shift + X`.
 - **Spelling and grammar**: continuous spell checking, grammar checking, automatic spelling correction, and automatic language identification for mixed English and French notes.
 - **Tasks and Apple Reminders**: due dates, low/medium/high priority flags, inline task entry, completion sync, and a dedicated `Dopamine` list through EventKit with event-driven updates and priority mapping.
+- **New note picker**: the new note button opens a picker to create a blank note or search, preview, and pin an existing Apple Note to Dopamine.
 - **Apple Notes sync**: optional dedicated `Dopamine` folder with SHA-256 change detection and conflict resolution (Mac, Notes, or both).
-- **Multiple notes, archive, and search**: create, reorder, archive, and search notes from a compact floating drawer or the search window.
+- **Multiple notes, remove, and search**: create, reorder, remove notes from Dopamine while keeping them in Apple Notes, and search notes from a compact floating drawer or the search window.
 - **Voice dictation**: local dictation through the Speech framework, on-device when available.
 - **Launch at login**: optional `SMAppService` login item toggle in Settings, reflecting the live system status.
 - **Encrypted local vault**: AES-256-GCM at `~/Library/Application Support/Dopamine/vault.enc`, key stored under `com.infinition.dopamine.vault` in the login Keychain.
@@ -145,13 +146,14 @@ Les données restent sur le Mac dans un coffre AES-256-GCM dont la clé est stoc
 
 - **Languettes masquées au repos** : le panneau est une fenêtre transparente non activante au repos, sans languette ni rail visible. Approcher le curseur du bord choisi révèle les languettes ; s'éloigner les masque à nouveau. Le panneau suit tous les Spaces et les apps en plein écran.
 - **Délai d'apparition réglable** : un curseur dans les Réglages ajuste le délai entre le contact avec le bord de l'écran et l'affichage des languettes, de 0 à 5 secondes (`0` affiche immédiatement). Quitter le bord avant la fin du délai annule l'apparition.
-- **Tirage progressif** : survoler le bord affiche les libellés sans ouvrir la note. Maintenir sur une languette tire le tiroir progressivement jusqu'à révéler la note. Cliquer sur une languette l'ouvre directement, et sortir annule le tirage.
+- **Tirage progressif** : survoler le bord affiche les libellés sans ouvrir la note. Les languettes zooment, s'éclairent et se soulèvent légèrement au survol. Maintenir sur une languette tire le tiroir progressivement jusqu'à révéler la note ; cliquer sur une languette l'ouvre directement, et sortir annule le tirage.
 - **Côté gauche ou droit** : choisir le côté dans les Réglages ou le menu de la barre des menus. Le choix est conservé et normalisé sur un bord vertical.
 - **Éditeur de texte riche** : gras, italique, souligné, barré, listes à puces et numérotées, alignement des paragraphes, liens cliquables et persistance RTF. Raccourcis `Cmd + B`, `I`, `U` et `Shift + X`.
 - **Orthographe et grammaire** : vérification continue de l'orthographe et de la grammaire, correction orthographique automatique et identification automatique de la langue pour les notes mêlant français et anglais.
 - **Tâches et Apple Rappels** : échéances, priorité faible, moyenne ou haute, ajout en ligne, synchronisation de l'état terminé et liste dédiée `Dopamine` via EventKit avec mises à jour événementielles et correspondance des priorités.
+- **Sélecteur de nouvelle note** : le bouton nouvelle note ouvre un sélecteur pour créer une note vide ou rechercher, prévisualiser et épingler une note Apple Notes existante à Dopamine.
 - **Synchronisation Apple Notes** : dossier dédié `Dopamine` optionnel avec détection des changements par SHA-256 et résolution des conflits (Mac, Notes ou les deux).
-- **Plusieurs notes, archive et recherche** : créer, réordonner, archiver et rechercher des notes depuis un tiroir flottant ou la fenêtre de recherche.
+- **Plusieurs notes, retrait et recherche** : créer, réordonner, retirer des notes de Dopamine tout en les conservant dans Apple Notes, et rechercher des notes depuis un tiroir flottant ou la fenêtre de recherche.
 - **Dictée vocale** : dictée locale via le framework Speech, sur l'appareil quand c'est disponible.
 - **Lancement au démarrage** : option `SMAppService` dans les Réglages, reflétant l'état système réel.
 - **Coffre local chiffré** : AES-256-GCM dans `~/Library/Application Support/Dopamine/vault.enc`, clé stockée sous `com.infinition.dopamine.vault` dans le Trousseau de session.

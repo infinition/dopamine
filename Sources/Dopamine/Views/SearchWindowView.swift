@@ -13,7 +13,7 @@ enum SidebarSection: String, CaseIterable, Identifiable {
     var icon: String {
         switch self {
         case .search: return "magnifyingglass"
-        case .archived: return "archivebox"
+        case .archived: return "minus.circle"
         case .general: return "gearshape"
         case .sync: return "arrow.triangle.2.circlepath"
         case .shortcuts: return "command"
@@ -71,7 +71,7 @@ struct SearchWindowView: View {
                     .textFieldStyle(.plain)
                 Spacer()
                 if let id = previewNoteID {
-                    Button(tr("search.open_side")) {
+                    Button(tr(section == .archived ? "search.restore" : "search.open_side")) {
                         store.restoreNote(id)
                         store.openNote(id)
                     }

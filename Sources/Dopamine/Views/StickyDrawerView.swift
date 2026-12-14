@@ -301,7 +301,7 @@ struct StickyDrawerView: View {
                 Button {
                     store.archiveNote(current.id)
                 } label: {
-                    Label(tr("note.archive"), systemImage: "archivebox")
+                    Label(tr("note.archive"), systemImage: "minus.circle")
                         .font(.system(size: 11))
                 }
                 .buttonStyle(.plain)

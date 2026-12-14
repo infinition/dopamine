@@ -18,6 +18,7 @@ final class EdgePanelController {
     let panel: NonActivatingEdgePanel
     private let store: DopamineStore
     private var openSearchWindow: () -> Void
+    private var openNewNotePicker: () -> Void
     private var wasDrawerOpen = false
     private var pointerInside = false
     private var closeWorkItem: DispatchWorkItem?
@@ -32,9 +33,14 @@ final class EdgePanelController {
     private let horizontalOpenWidth: CGFloat = 360
     private let openPanelHeight: CGFloat = 550
 
-    init(store: DopamineStore, openSearchWindow: @escaping () -> Void) {
+    init(
+        store: DopamineStore,
+        openSearchWindow: @escaping () -> Void,
+        openNewNotePicker: @escaping () -> Void
+    ) {
         self.store = store
         self.openSearchWindow = openSearchWindow
+        self.openNewNotePicker = openNewNotePicker
 
         self.panel = NonActivatingEdgePanel(
             contentRect: NSRect(x: 0, y: 0, width: hiddenThickness, height: hiddenThickness),
@@ -85,7 +91,8 @@ final class EdgePanelController {
             onLayoutNeedUpdate: { [weak self] in
                 self?.layoutDidChange()
             },
-            onOpenSearch: openSearchWindow
+            onOpenSearch: openSearchWindow,
+            onOpenNewNotePicker: openNewNotePicker
         )
         let hosting = NSHostingView(rootView: rootView)
         hosting.wantsLayer = true

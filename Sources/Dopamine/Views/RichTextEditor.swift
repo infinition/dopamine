@@ -13,6 +13,205 @@ enum RichListStyle {
     }
 }
 
+/// Gestion des listes avec marqueurs visibles.
+/// AppKit sur macOS 14 et plus ne dessine plus les paragraphes bases sur NSTextList.
+/// Les puces et numeros sont donc stockes dans le texte avec un retrait de paragraphe.
+enum RichListSupport {
+    struct Marker {
+        let style: RichListStyle
+        let length: Int
+        let number: Int?
+    }
+
+    struct Paragraph {
+        let range: NSRange
+        let contentsEnd: Int
+        let marker: Marker?
+        let style: NSParagraphStyle?
+    }
+
+    static let bulletMarker = "\u{2022}\t"
+    static let firstLineIndent: CGFloat = 12
+    static let textIndent: CGFloat = 36
+
+    static func markerString(for style: RichListStyle, number: Int) -> String {
+        switch style {
+        case .bullet: return bulletMarker
+        case .numbered: return "\(number).\t"
+        }
+    }
+
+    static func marker(in string: NSString, paragraphStart: Int, contentsEnd: Int) -> Marker? {
+        guard contentsEnd > paragraphStart else { return nil }
+        if contentsEnd - paragraphStart >= 2,
+           string.character(at: paragraphStart) == 0x2022,
+           string.character(at: paragraphStart + 1) == 0x09 {
+            return Marker(style: .bullet, length: 2, number: nil)
+        }
+        var cursor = paragraphStart
+        while cursor < contentsEnd {
+            let character = string.character(at: cursor)
+            if character >= 48 && character <= 57 {
+                cursor += 1
+            } else {
+                break
+            }
+        }
+        guard cursor > paragraphStart,
+              cursor + 1 < contentsEnd,
+              string.character(at: cursor) == 46,
+              string.character(at: cursor + 1) == 0x09 else {
+            return nil
+        }
+        let digits = string.substring(with: NSRange(location: paragraphStart, length: cursor - paragraphStart))
+        return Marker(style: .numbered, length: cursor + 2 - paragraphStart, number: Int(digits))
+    }
+
+    static func legacyListStyle(from paragraphStyle: NSParagraphStyle?) -> RichListStyle? {
+        guard let list = paragraphStyle?.textLists.first else { return nil }
+        switch list.markerFormat {
+        case .disc: return .bullet
+        case .decimal: return .numbered
+        default: return nil
+        }
+    }
+
+    static func visibleParagraphStyle(from base: NSParagraphStyle?, listStyle: RichListStyle?) -> NSMutableParagraphStyle {
+        let paragraph = (base?.mutableCopy() as? NSMutableParagraphStyle) ?? NSMutableParagraphStyle()
+        paragraph.textLists = []
+        if listStyle != nil {
+            paragraph.firstLineHeadIndent = firstLineIndent
+            paragraph.headIndent = textIndent
+            paragraph.tabStops = [NSTextTab(textAlignment: .left, location: textIndent, options: [:])]
+        } else {
+            paragraph.firstLineHeadIndent = 0
+            paragraph.headIndent = 0
+            paragraph.tabStops = []
+        }
+        return paragraph
+    }
+
+    static func paragraphs(in attributed: NSAttributedString, fallbackStyle: NSParagraphStyle? = nil) -> [Paragraph] {
+        let string = attributed.string as NSString
+        if string.length == 0 {
+            let style = attributed.length > 0
+                ? attributed.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle
+                : fallbackStyle
+            return [Paragraph(range: NSRange(location: 0, length: 0), contentsEnd: 0, marker: nil, style: style)]
+        }
+        var result: [Paragraph] = []
+        var position = 0
+        while position < string.length {
+            var start = 0
+            var end = 0
+            var contentsEnd = 0
+            string.getParagraphStart(&start, end: &end, contentsEnd: &contentsEnd, for: NSRange(location: position, length: 0))
+            let marker = marker(in: string, paragraphStart: start, contentsEnd: contentsEnd)
+            let style = attributed.attribute(.paragraphStyle, at: start, effectiveRange: nil) as? NSParagraphStyle ?? fallbackStyle
+            result.append(Paragraph(
+                range: NSRange(location: start, length: end - start),
+                contentsEnd: contentsEnd,
+                marker: marker,
+                style: style
+            ))
+            if end <= position { break }
+            position = end
+        }
+        return result
+    }
+
+    static func textAttributes(
+        from source: NSAttributedString?,
+        fallback: [NSAttributedString.Key: Any]
+    ) -> [NSAttributedString.Key: Any] {
+        var attributes: [NSAttributedString.Key: Any] = [:]
+        if let source, source.length > 0 {
+            let sourceAttributes = source.attributes(at: 0, effectiveRange: nil)
+            if let font = sourceAttributes[.font] { attributes[.font] = font }
+            if let color = sourceAttributes[.foregroundColor] { attributes[.foregroundColor] = color }
+            if let link = sourceAttributes[.link] { attributes[.link] = link }
+        }
+        if attributes[.font] == nil {
+            attributes[.font] = fallback[.font] ?? NSFont.systemFont(ofSize: NSFont.systemFontSize)
+        }
+        if attributes[.foregroundColor] == nil {
+            attributes[.foregroundColor] = fallback[.foregroundColor] ?? NSColor.labelColor
+        }
+        return attributes
+    }
+
+    /// Convertit les anciens paragraphes NSTextList en listes visibles avec marqueurs.
+    static func normalizeLegacyLists(_ attributed: NSAttributedString) -> NSAttributedString {
+        let mutable = NSMutableAttributedString(attributedString: attributed)
+        let string = mutable.string as NSString
+        guard string.length > 0 else { return mutable }
+
+        var paragraphs: [Paragraph] = []
+        var position = 0
+        while position < string.length {
+            var start = 0
+            var end = 0
+            var contentsEnd = 0
+            string.getParagraphStart(&start, end: &end, contentsEnd: &contentsEnd, for: NSRange(location: position, length: 0))
+            let marker = marker(in: string, paragraphStart: start, contentsEnd: contentsEnd)
+            let style = mutable.attribute(.paragraphStyle, at: start, effectiveRange: nil) as? NSParagraphStyle
+            paragraphs.append(Paragraph(
+                range: NSRange(location: start, length: end - start),
+                contentsEnd: contentsEnd,
+                marker: marker,
+                style: style
+            ))
+            if end <= position { break }
+            position = end
+        }
+
+        var edits: [(paragraphIndex: Int, insertMarker: String?, style: RichListStyle)] = []
+        var numberedCounter = 0
+        var previousLegacy: RichListStyle? = nil
+        for (index, paragraph) in paragraphs.enumerated() {
+            let legacy = legacyListStyle(from: paragraph.style)
+            if legacy == .numbered {
+                numberedCounter = previousLegacy == .numbered ? numberedCounter + 1 : 1
+            } else {
+                numberedCounter = 0
+            }
+            previousLegacy = legacy
+
+            guard let legacy else { continue }
+            if paragraph.marker != nil {
+                edits.append((index, nil, legacy))
+            } else {
+                let markerText = legacy == .numbered
+                    ? markerString(for: .numbered, number: max(1, numberedCounter))
+                    : bulletMarker
+                edits.append((index, markerText, legacy))
+            }
+        }
+
+        for edit in edits.reversed() {
+            let paragraph = paragraphs[edit.paragraphIndex]
+            let location = paragraph.range.location
+            let existingAttributed = mutable.attributedSubstring(from: NSRange(location: location, length: paragraph.range.length))
+            let fallbackAttributes = location < mutable.length
+                ? mutable.attributes(at: location, effectiveRange: nil)
+                : [:]
+            let markerAttributes = textAttributes(from: existingAttributed, fallback: fallbackAttributes)
+            var insertedLength = 0
+            if let insertMarker = edit.insertMarker {
+                let attributedMarker = NSAttributedString(string: insertMarker, attributes: markerAttributes)
+                mutable.insert(attributedMarker, at: location)
+                insertedLength = attributedMarker.length
+            }
+            let newStyle = visibleParagraphStyle(from: paragraph.style, listStyle: edit.style)
+            let applyRange = NSRange(location: location, length: paragraph.range.length + insertedLength)
+            if applyRange.length > 0 {
+                mutable.addAttribute(.paragraphStyle, value: newStyle, range: applyRange)
+            }
+        }
+        return mutable
+    }
+}
+
 /// Contrôleur partagé entre la barre de formatage SwiftUI et le NSTextView natif.
 final class RichTextController {
     weak var textView: RichTextView?
@@ -81,6 +280,13 @@ final class RichTextView: NSTextView {
             } else if modifiers == [.command, .shift], key == "x" {
                 toggleStrikethrough()
                 return
+            }
+        }
+        if modifiers.isEmpty {
+            if event.keyCode == 36 || event.keyCode == 76 {
+                if handleListReturn() { return }
+            } else if event.keyCode == 51 {
+                if handleListBackspace() { return }
             }
         }
         super.keyDown(with: event)
@@ -177,47 +383,229 @@ final class RichTextView: NSTextView {
 
     func toggleList(_ style: RichListStyle) {
         guard let storage = textStorage else { return }
-        let marker = style.markerFormat
         let selected = selectedRange()
 
         if storage.length == 0 {
-            let paragraph = NSMutableParagraphStyle()
-            paragraph.textLists = [NSTextList(markerFormat: marker, options: 0)]
-            paragraph.firstLineHeadIndent = 0
-            paragraph.headIndent = 18
-            typingAttributes[.paragraphStyle] = paragraph
+            insertEmptyListMarker(style, in: selected)
             return
         }
 
         guard let targetRange = paragraphRange(for: selected, in: storage) else { return }
-        let existing = storage.attribute(.paragraphStyle, at: targetRange.location, effectiveRange: nil) as? NSParagraphStyle
-        let alreadyListed = (existing?.textLists ?? []).contains { $0.markerFormat == marker }
-        guard shouldChangeText(in: targetRange, replacementString: nil) else { return }
+        let original = storage.attributedSubstring(from: targetRange)
+        let paragraphs = RichListSupport.paragraphs(in: original, fallbackStyle: defaultParagraphStyle)
 
-        let sharedList = NSTextList(markerFormat: marker, options: 0)
-        storage.beginEditing()
-        storage.enumerateAttribute(.paragraphStyle, in: targetRange, options: []) { value, range, _ in
-            let paragraph = (value as? NSParagraphStyle)?.mutableCopy() as? NSMutableParagraphStyle ?? NSMutableParagraphStyle()
-            var lists = paragraph.textLists
-            if alreadyListed {
-                lists.removeAll { $0.markerFormat == marker }
-                paragraph.textLists = lists
-                if lists.isEmpty {
-                    paragraph.firstLineHeadIndent = 0
-                    paragraph.headIndent = 0
+        func currentStyle(of paragraph: RichListSupport.Paragraph) -> RichListStyle? {
+            paragraph.marker?.style ?? RichListSupport.legacyListStyle(from: paragraph.style)
+        }
+
+        let allTarget = !paragraphs.isEmpty && paragraphs.allSatisfy { currentStyle(of: $0) == style }
+        let convertToList = !allTarget
+
+        var newMarkers: [String?] = []
+        var number = 1
+        for _ in paragraphs {
+            if convertToList {
+                if style == .bullet {
+                    newMarkers.append(RichListSupport.bulletMarker)
+                } else {
+                    newMarkers.append(RichListSupport.markerString(for: .numbered, number: number))
+                    number += 1
                 }
             } else {
-                lists.removeAll { $0.markerFormat == .disc || $0.markerFormat == .decimal }
-                lists.append(sharedList)
-                paragraph.textLists = lists
-                paragraph.firstLineHeadIndent = 0
-                paragraph.headIndent = 18
+                newMarkers.append(nil)
             }
-            storage.addAttribute(.paragraphStyle, value: paragraph, range: range)
         }
-        storage.endEditing()
+
+        let fallbackAttributes = typingAttributes.isEmpty
+            ? [NSAttributedString.Key.font: font ?? NSFont.systemFont(ofSize: NSFont.systemFontSize)]
+            : typingAttributes
+
+        let replacement = NSMutableAttributedString()
+        struct Mapping {
+            let oldStart: Int
+            let oldEnd: Int
+            let oldMarkerLength: Int
+            let newStart: Int
+            let newMarkerLength: Int
+        }
+        var mappings: [Mapping] = []
+
+        for (index, paragraph) in paragraphs.enumerated() {
+            let piece = NSMutableAttributedString(attributedString: original.attributedSubstring(from: paragraph.range))
+            let oldMarkerLength = paragraph.marker?.length ?? 0
+            let sourceAttributes = RichListSupport.textAttributes(
+                from: piece.length > oldMarkerLength ? piece : original,
+                fallback: fallbackAttributes
+            )
+            if oldMarkerLength > 0 {
+                piece.deleteCharacters(in: NSRange(location: 0, length: oldMarkerLength))
+            }
+            let newMarker = newMarkers[index]
+            if let newMarker {
+                let marker = NSAttributedString(string: newMarker, attributes: sourceAttributes)
+                piece.insert(marker, at: 0)
+            }
+            if piece.length > 0 {
+                let paragraphStyle = RichListSupport.visibleParagraphStyle(
+                    from: paragraph.style,
+                    listStyle: newMarker != nil ? style : nil
+                )
+                piece.addAttribute(.paragraphStyle, value: paragraphStyle, range: NSRange(location: 0, length: piece.length))
+            }
+            mappings.append(Mapping(
+                oldStart: paragraph.range.location,
+                oldEnd: paragraph.range.location + paragraph.range.length,
+                oldMarkerLength: oldMarkerLength,
+                newStart: replacement.length,
+                newMarkerLength: newMarker?.utf16.count ?? 0
+            ))
+            replacement.append(piece)
+        }
+
+        guard shouldChangeText(in: targetRange, replacementString: replacement.string) else { return }
+
+        func mapOffset(_ absoluteOffset: Int) -> Int {
+            let offset = max(0, min(absoluteOffset - targetRange.location, targetRange.length))
+            for mapping in mappings {
+                if offset <= mapping.oldStart {
+                    return targetRange.location + mapping.newStart + max(0, offset - mapping.oldStart)
+                }
+                if offset <= mapping.oldStart + mapping.oldMarkerLength {
+                    return targetRange.location + mapping.newStart + mapping.newMarkerLength
+                }
+                if offset <= mapping.oldEnd {
+                    return targetRange.location + mapping.newStart + mapping.newMarkerLength
+                        + (offset - mapping.oldStart - mapping.oldMarkerLength)
+                }
+            }
+            return targetRange.location + replacement.length
+        }
+
+        let mappedStart = mapOffset(selected.location)
+        let mappedEnd = mapOffset(selected.location + selected.length)
+
+        storage.replaceCharacters(in: targetRange, with: replacement)
         didChangeText()
+        setSelectedRange(NSRange(location: mappedStart, length: max(0, mappedEnd - mappedStart)))
         syncTypingParagraphStyle(from: storage)
+        layoutManager?.invalidateDisplay(forCharacterRange: targetRange)
+        needsDisplay = true
+    }
+
+    private func insertEmptyListMarker(_ style: RichListStyle, in range: NSRange) {
+        guard let storage = textStorage else { return }
+        let marker = RichListSupport.markerString(for: style, number: 1)
+        var attributes = typingAttributes
+        if attributes[.font] == nil {
+            attributes[.font] = font ?? NSFont.systemFont(ofSize: NSFont.systemFontSize)
+        }
+        if attributes[.foregroundColor] == nil {
+            attributes[.foregroundColor] = textColor ?? NSColor.white.withAlphaComponent(0.90)
+        }
+        let attributedMarker = NSMutableAttributedString(string: marker, attributes: attributes)
+        let paragraphStyle = RichListSupport.visibleParagraphStyle(
+            from: attributes[.paragraphStyle] as? NSParagraphStyle ?? defaultParagraphStyle,
+            listStyle: style
+        )
+        attributedMarker.addAttribute(.paragraphStyle, value: paragraphStyle, range: NSRange(location: 0, length: attributedMarker.length))
+        guard shouldChangeText(in: range, replacementString: marker) else { return }
+        storage.replaceCharacters(in: range, with: attributedMarker)
+        didChangeText()
+        setSelectedRange(NSRange(location: range.location + attributedMarker.length, length: 0))
+        typingAttributes[.paragraphStyle] = paragraphStyle
+        syncTypingParagraphStyle(from: storage)
+    }
+
+    private func listParagraphAtCaret() -> (paragraph: RichListSupport.Paragraph, caret: Int)? {
+        guard let storage = textStorage, storage.length > 0 else { return nil }
+        let selected = selectedRange()
+        guard selected.length == 0 else { return nil }
+        let string = storage.string as NSString
+        let caret = min(max(selected.location, 0), string.length)
+        if caret == string.length, string.character(at: string.length - 1) == 10 {
+            return nil
+        }
+        let probe = min(caret, string.length - 1)
+        var start = 0
+        var end = 0
+        var contentsEnd = 0
+        string.getParagraphStart(&start, end: &end, contentsEnd: &contentsEnd, for: NSRange(location: probe, length: 0))
+        let marker = RichListSupport.marker(in: string, paragraphStart: start, contentsEnd: contentsEnd)
+        let style = storage.attribute(.paragraphStyle, at: start, effectiveRange: nil) as? NSParagraphStyle
+        let paragraph = RichListSupport.Paragraph(
+            range: NSRange(location: start, length: end - start),
+            contentsEnd: contentsEnd,
+            marker: marker,
+            style: style
+        )
+        return (paragraph, caret)
+    }
+
+    private func removeListMarker(from paragraph: RichListSupport.Paragraph) {
+        guard let storage = textStorage, let marker = paragraph.marker else { return }
+        let markerRange = NSRange(location: paragraph.range.location, length: marker.length)
+        guard shouldChangeText(in: markerRange, replacementString: "") else { return }
+        storage.replaceCharacters(in: markerRange, with: "")
+        let remainingRange = NSRange(location: paragraph.range.location, length: paragraph.range.length - marker.length)
+        if remainingRange.length > 0 {
+            let plainStyle = RichListSupport.visibleParagraphStyle(from: paragraph.style, listStyle: nil)
+            storage.addAttribute(.paragraphStyle, value: plainStyle, range: remainingRange)
+        }
+        didChangeText()
+        setSelectedRange(NSRange(location: paragraph.range.location, length: 0))
+        syncTypingParagraphStyle(from: storage)
+        layoutManager?.invalidateDisplay(forCharacterRange: paragraph.range)
+        needsDisplay = true
+    }
+
+    private func handleListReturn() -> Bool {
+        guard let context = listParagraphAtCaret(),
+              let marker = context.paragraph.marker else { return false }
+        let paragraph = context.paragraph
+        let contentStart = paragraph.range.location + marker.length
+        if context.caret < contentStart {
+            return false
+        }
+        let content = (string as NSString).substring(with: NSRange(location: contentStart, length: max(0, paragraph.contentsEnd - contentStart)))
+        let contentIsEmpty = content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        if contentIsEmpty {
+            removeListMarker(from: paragraph)
+            return true
+        }
+
+        let nextNumber = (marker.number ?? 1) + 1
+        let nextMarker = marker.style == .bullet
+            ? RichListSupport.bulletMarker
+            : RichListSupport.markerString(for: .numbered, number: nextNumber)
+        let insertion = "\n" + nextMarker
+        guard let storage = textStorage else { return false }
+        let selected = selectedRange()
+        let fallbackAttributes = RichListSupport.textAttributes(
+            from: paragraph.range.location < storage.length
+                ? storage.attributedSubstring(from: NSRange(location: paragraph.range.location, length: min(paragraph.range.length, max(1, context.caret - paragraph.range.location))))
+                : nil,
+            fallback: typingAttributes
+        )
+        let paragraphStyle = RichListSupport.visibleParagraphStyle(from: paragraph.style, listStyle: marker.style)
+        let attributedInsertion = NSMutableAttributedString(string: insertion, attributes: fallbackAttributes)
+        attributedInsertion.addAttribute(.paragraphStyle, value: paragraphStyle, range: NSRange(location: 0, length: attributedInsertion.length))
+        guard shouldChangeText(in: selected, replacementString: insertion) else { return true }
+        storage.replaceCharacters(in: selected, with: attributedInsertion)
+        didChangeText()
+        setSelectedRange(NSRange(location: selected.location + attributedInsertion.length, length: 0))
+        typingAttributes[.paragraphStyle] = paragraphStyle
+        syncTypingParagraphStyle(from: storage)
+        return true
+    }
+
+    private func handleListBackspace() -> Bool {
+        guard let context = listParagraphAtCaret(),
+              let marker = context.paragraph.marker else { return false }
+        let paragraph = context.paragraph
+        let afterMarker = paragraph.range.location + marker.length
+        guard context.caret == afterMarker else { return false }
+        removeListMarker(from: paragraph)
+        return true
     }
 
     func setAlignment(_ alignment: NSTextAlignment) {
@@ -245,7 +633,10 @@ final class RichTextView: NSTextView {
     private func paragraphRange(for selected: NSRange, in storage: NSTextStorage) -> NSRange? {
         let string = storage.string as NSString
         guard string.length > 0 else { return nil }
-        let location = min(max(selected.location, 0), string.length - 1)
+        let location = min(max(selected.location, 0), string.length)
+        if selected.length == 0, location == string.length, string.character(at: string.length - 1) == 10 {
+            return NSRange(location: string.length, length: 0)
+        }
         let length = selected.length > 0 ? min(selected.length, string.length - location) : 0
         return string.paragraphRange(for: NSRange(location: location, length: length))
     }
@@ -345,7 +736,9 @@ struct RichTextEditor: NSViewRepresentable {
         textView.textContainer?.widthTracksTextView = true
         textView.textContainer?.containerSize = NSSize(width: 0, height: CGFloat.greatestFiniteMagnitude)
 
-        loadContent(into: textView)
+        if loadContent(into: textView) {
+            context.coordinator.publish(from: textView)
+        }
         controller?.textView = textView
         scrollView.documentView = textView
         return scrollView
@@ -360,7 +753,9 @@ struct RichTextEditor: NSViewRepresentable {
         if context.coordinator.noteID != noteID {
             context.coordinator.noteID = noteID
             context.coordinator.isEditing = false
-            loadContent(into: textView)
+            if loadContent(into: textView) {
+                context.coordinator.publish(from: textView)
+            }
             return
         }
         if context.coordinator.isEditing { return }
@@ -372,10 +767,14 @@ struct RichTextEditor: NSViewRepresentable {
         }
     }
 
-    private func loadContent(into textView: RichTextView) {
+    @discardableResult
+    private func loadContent(into textView: RichTextView) -> Bool {
+        var migrated = false
         if let data = rtfData,
            let attributed = NSAttributedString(rtf: data, documentAttributes: nil) {
-            textView.textStorage?.setAttributedString(attributed)
+            let normalized = RichListSupport.normalizeLegacyLists(attributed)
+            migrated = !normalized.isEqual(to: attributed)
+            textView.textStorage?.setAttributedString(normalized)
         } else {
             let attrs: [NSAttributedString.Key: Any] = [
                 .font: NSFont.systemFont(ofSize: fontSize),
@@ -384,6 +783,7 @@ struct RichTextEditor: NSViewRepresentable {
             textView.textStorage?.setAttributedString(NSAttributedString(string: plainText, attributes: attrs))
         }
         textView.isContinuousSpellCheckingEnabled = true
+        return migrated
     }
 
     final class Coordinator: NSObject, NSTextViewDelegate {
@@ -406,6 +806,10 @@ struct RichTextEditor: NSViewRepresentable {
         func textDidChange(_ notification: Notification) {
             guard let textView = notification.object as? NSTextView else { return }
             applyLinkDetection(to: textView)
+            publish(from: textView)
+        }
+
+        func publish(from textView: NSTextView) {
             let text = textView.string
             let fullRange = NSRange(location: 0, length: textView.attributedString().length)
             let rtf = textView.rtf(from: fullRange)

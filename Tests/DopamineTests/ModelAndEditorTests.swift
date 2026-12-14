@@ -46,20 +46,134 @@ final class ModelAndEditorTests: XCTestCase {
         textView.setSelectedRange(NSRange(location: 0, length: (textView.string as NSString).length))
 
         textView.toggleList(.bullet)
+        XCTAssertEqual(textView.string, "\u{2022}\tFirst line\n\u{2022}\tSecond line")
         let listStyle = textView.textStorage?.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle
-        XCTAssertEqual(listStyle?.textLists.first?.markerFormat, .disc)
+        XCTAssertTrue(listStyle?.textLists.isEmpty ?? false)
+        XCTAssertEqual(listStyle?.headIndent, RichListSupport.textIndent)
 
         textView.toggleList(.numbered)
+        XCTAssertEqual(textView.string, "1.\tFirst line\n2.\tSecond line")
         let numberedStyle = textView.textStorage?.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle
-        XCTAssertEqual(numberedStyle?.textLists.first?.markerFormat, .decimal)
+        XCTAssertTrue(numberedStyle?.textLists.isEmpty ?? false)
+        XCTAssertEqual(numberedStyle?.headIndent, RichListSupport.textIndent)
 
         textView.toggleList(.numbered)
+        XCTAssertEqual(textView.string, "First line\nSecond line")
         let plainStyle = textView.textStorage?.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle
         XCTAssertTrue(plainStyle?.textLists.isEmpty ?? true)
+        XCTAssertEqual(plainStyle?.headIndent ?? 0, 0)
 
         textView.setSelectedRange(NSRange(location: 0, length: 5))
         textView.toggleStrikethrough()
         let strike = textView.textStorage?.attribute(.strikethroughStyle, at: 0, effectiveRange: nil) as? Int
         XCTAssertEqual(strike, NSUnderlineStyle.single.rawValue)
+    }
+
+    func testListToggleOnSingleParagraphKeepsOthers() {
+        let textView = RichTextView(frame: NSRect(x: 0, y: 0, width: 240, height: 120))
+        textView.string = "First line\nSecond line"
+        textView.setSelectedRange(NSRange(location: 0, length: 0))
+        textView.toggleList(.bullet)
+        XCTAssertEqual(textView.string, "\u{2022}\tFirst line\nSecond line")
+        textView.toggleList(.bullet)
+        XCTAssertEqual(textView.string, "First line\nSecond line")
+    }
+
+    func testListEmptyNoteInsertsMarker() {
+        let textView = RichTextView(frame: NSRect(x: 0, y: 0, width: 240, height: 120))
+        textView.toggleList(.numbered)
+        XCTAssertEqual(textView.string, "1.\t")
+        XCTAssertEqual(textView.selectedRange().location, 3)
+        textView.toggleList(.numbered)
+        XCTAssertEqual(textView.string, "")
+    }
+
+
+    func testListReturnContinuesAndExitsList() {
+        let textView = RichTextView(frame: NSRect(x: 0, y: 0, width: 240, height: 120))
+        textView.string = ""
+        textView.toggleList(.numbered)
+        textView.insertText("First", replacementRange: textView.selectedRange())
+        textView.setSelectedRange(NSRange(location: (textView.string as NSString).length, length: 0))
+
+        func pressReturn() {
+            guard let event = NSEvent.keyEvent(
+                with: .keyDown,
+                location: .zero,
+                modifierFlags: [],
+                timestamp: 0,
+                windowNumber: 0,
+                context: nil,
+                characters: "\r",
+                charactersIgnoringModifiers: "\r",
+                isARepeat: false,
+                keyCode: 36
+            ) else { return }
+            textView.keyDown(with: event)
+        }
+
+        pressReturn()
+        XCTAssertEqual(textView.string, "1.\tFirst\n2.\t")
+        pressReturn()
+        XCTAssertEqual(textView.string, "1.\tFirst\n")
+        textView.insertText("Plain", replacementRange: textView.selectedRange())
+        XCTAssertEqual(textView.string, "1.\tFirst\nPlain")
+    }
+
+    func testListBackspaceRemovesMarker() {
+        let textView = RichTextView(frame: NSRect(x: 0, y: 0, width: 240, height: 120))
+        textView.string = ""
+        textView.toggleList(.bullet)
+        textView.insertText("Item", replacementRange: textView.selectedRange())
+        textView.setSelectedRange(NSRange(location: 2, length: 0))
+        guard let event = NSEvent.keyEvent(
+            with: .keyDown,
+            location: .zero,
+            modifierFlags: [],
+            timestamp: 0,
+            windowNumber: 0,
+            context: nil,
+            characters: "\u{7f}",
+            charactersIgnoringModifiers: "\u{7f}",
+            isARepeat: false,
+            keyCode: 51
+        ) else { return XCTFail("event") }
+        textView.keyDown(with: event)
+        XCTAssertEqual(textView.string, "Item")
+        XCTAssertEqual(textView.selectedRange().location, 0)
+    }
+
+    func testLegacyRTFListMigratesToVisibleMarkers() throws {
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.textLists = [NSTextList(markerFormat: .decimal, options: 0)]
+        paragraph.firstLineHeadIndent = 0
+        paragraph.headIndent = 18
+        let source = NSAttributedString(
+            string: "One\nTwo",
+            attributes: [.font: NSFont.systemFont(ofSize: 13), .paragraphStyle: paragraph]
+        )
+        let writer = RichTextView(frame: NSRect(x: 0, y: 0, width: 240, height: 120))
+        writer.textStorage?.setAttributedString(source)
+        let rtf = try XCTUnwrap(writer.rtf(from: NSRange(location: 0, length: source.length)))
+        let loaded = try XCTUnwrap(NSAttributedString(rtf: rtf, documentAttributes: nil))
+        let migrated = RichListSupport.normalizeLegacyLists(loaded)
+        XCTAssertEqual(migrated.string, "1.\tOne\n2.\tTwo")
+        let style = migrated.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle
+        XCTAssertTrue(style?.textLists.isEmpty ?? false)
+        XCTAssertEqual(style?.headIndent, RichListSupport.textIndent)
+    }
+
+    func testAppleNoteImportSplitsTitle() {
+        let withTitle = AppleNotesSync.splitTitleAndBody(title: "Groceries", plainText: "Groceries\nMilk\nEggs\n")
+        XCTAssertEqual(withTitle.title, "Groceries")
+        XCTAssertEqual(withTitle.body, "Milk\nEggs")
+
+        let withoutTitle = AppleNotesSync.splitTitleAndBody(title: "Ideas", plainText: "First idea\nSecond idea")
+        XCTAssertEqual(withoutTitle.title, "Ideas")
+        XCTAssertEqual(withoutTitle.body, "First idea\nSecond idea")
+
+        let missingTitle = AppleNotesSync.splitTitleAndBody(title: "", plainText: "Heading\nDetails")
+        XCTAssertEqual(missingTitle.title, "Heading")
+        XCTAssertEqual(missingTitle.body, "Details")
     }
 }

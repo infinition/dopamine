@@ -156,7 +156,14 @@ final class DopamineStore {
     // MARK: - Progressive tab pull
 
     func tabHoverBegan(_ id: UUID) {
-        guard !isDrawerOpen, settings.hoverToOpen else { return }
+        guard !isDrawerOpen else { return }
+        guard settings.hoverToOpen else {
+            if hoveredTabID != id {
+                resetPullState(animated: true)
+                hoveredTabID = id
+            }
+            return
+        }
         if hoveredTabID == id, pullingNoteID == id || pullDelayTask != nil { return }
         resetPullState(animated: true)
         hoveredTabID = id
@@ -261,6 +268,26 @@ final class DopamineStore {
         notes.append(note)
         openNote(note.id)
         persist()
+    }
+
+    func listAppleNotesForPicker() async -> [AppleNoteSummary]? {
+        await notesSync.listNotes()
+    }
+
+    func previewAppleNote(id: String) async -> String? {
+        await notesSync.fetchAnyNoteText(noteID: id)
+    }
+
+    func importAppleNote(_ summary: AppleNoteSummary) async -> Bool {
+        guard let plainText = await notesSync.fetchAnyNoteText(noteID: summary.id) else { return false }
+        let split = AppleNotesSync.splitTitleAndBody(title: summary.title, plainText: plainText)
+        let title = split.title.isEmpty ? tr("note.untitled") : split.title
+        let nextColor = NoteAccent.allCases[notes.count % NoteAccent.allCases.count]
+        let note = StickyNote(title: title, body: split.body, accent: nextColor, isPinned: true)
+        notes.append(note)
+        openNote(note.id)
+        persist()
+        return true
     }
 
     func openNote(_ id: UUID) {

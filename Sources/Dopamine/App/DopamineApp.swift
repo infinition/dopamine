@@ -20,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let store = DopamineStore()
     private var edgeController: EdgePanelController?
     private var searchWindow: NSWindow?
+    private var newNoteWindow: NSWindow?
     private var statusItem: NSStatusItem?
     private var edgeLeftItem: NSMenuItem?
     private var edgeRightItem: NSMenuItem?
@@ -29,7 +30,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         setupMenuBar()
         edgeController = EdgePanelController(
             store: store,
-            openSearchWindow: { [weak self] in self?.showSearchWindow() }
+            openSearchWindow: { [weak self] in self?.showSearchWindow() },
+            openNewNotePicker: { [weak self] in self?.showNewNotePickerWindow() }
         )
         registerGlobalHotKeys()
         store.refreshLaunchAtLoginStatus()
@@ -58,7 +60,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         // Option + N : Nouvelle note
         hk.register(id: 3, keyCode: UInt32(kVK_ANSI_N), modifiers: UInt32(optionKey)) { [weak self] in
-            self?.store.createNote()
+            self?.showNewNotePickerWindow()
         }
     }
 
@@ -149,7 +151,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func newNoteAction() {
-        store.createNote()
+        showNewNotePickerWindow()
     }
 
     @objc private func openSearchAction() {
@@ -173,6 +175,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func quitAction() {
         NSApp.terminate(nil)
+    }
+
+
+    private func showNewNotePickerWindow() {
+        newNoteWindow?.close()
+        let view = NewNotePickerView(store: store) { [weak self] in
+            self?.newNoteWindow?.close()
+        }
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 700, height: 560),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        window.title = tr("picker.title")
+        window.center()
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: view)
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        newNoteWindow = window
     }
 
     private func showSearchWindow() {

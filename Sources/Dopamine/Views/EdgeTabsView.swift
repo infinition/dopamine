@@ -48,6 +48,7 @@ struct EdgeOverlayContainer: View {
     @Bindable var store: DopamineStore
     var onLayoutNeedUpdate: () -> Void
     var onOpenSearch: () -> Void
+    var onOpenNewNotePicker: () -> Void
 
     private var showsDrawer: Bool {
         store.isDrawerOpen && store.selectedNote != nil
@@ -86,9 +87,9 @@ struct EdgeOverlayContainer: View {
                 if showsDrawer {
                     Spacer(minLength: 0)
                 }
-                EdgeTabsRail(store: store)
+                EdgeTabsRail(store: store, onOpenNewNotePicker: onOpenNewNotePicker)
             } else {
-                EdgeTabsRail(store: store)
+                EdgeTabsRail(store: store, onOpenNewNotePicker: onOpenNewNotePicker)
                 if showsDrawer, let note = store.selectedNote {
                     StickyDrawerView(store: store, note: note, onOpenSearch: onOpenSearch)
                         .transition(.move(edge: .leading).combined(with: .opacity))
@@ -110,9 +111,9 @@ struct EdgeOverlayContainer: View {
                     StickyDrawerView(store: store, note: note, onOpenSearch: onOpenSearch)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
-                EdgeTabsRail(store: store)
+                EdgeTabsRail(store: store, onOpenNewNotePicker: onOpenNewNotePicker)
             } else {
-                EdgeTabsRail(store: store)
+                EdgeTabsRail(store: store, onOpenNewNotePicker: onOpenNewNotePicker)
                 if showsDrawer, let note = store.selectedNote {
                     StickyDrawerView(store: store, note: note, onOpenSearch: onOpenSearch)
                         .transition(.move(edge: .top).combined(with: .opacity))
@@ -126,8 +127,10 @@ struct EdgeOverlayContainer: View {
 
 struct EdgeTabsRail: View {
     @Bindable var store: DopamineStore
+    var onOpenNewNotePicker: () -> Void
 
     @State private var pulsePhase: Bool = false
+    @State private var hoveringNewNote: Bool = false
 
     private var edge: ScreenEdge { store.settings.edge }
     private var showsLabels: Bool { store.isRailHovered && !store.isDrawerOpen }
@@ -219,7 +222,8 @@ struct EdgeTabsRail: View {
 
     @ViewBuilder private func noteTab(_ note: StickyNote) -> some View {
         let isSelected = store.isDrawerOpen && store.activeNoteID == note.id
-        let isTargeted = store.hoveredTabID == note.id && !store.isDrawerOpen
+        let isHovered = store.hoveredTabID == note.id && !store.isDrawerOpen
+        let isTargeted = isHovered
         let isPulling = store.pullingNoteID == note.id
         let rawProgress = isPulling ? min(1.0, max(0.0, store.pullProgress)) : 0.0
         let eased = CGFloat(1.0 - pow(1.0 - rawProgress, 2.0))
@@ -230,7 +234,9 @@ struct EdgeTabsRail: View {
         let width = size.width
         let height = size.height
 
-        let fillOpacity: Double = isSelected ? 1.0 : (isTargeted ? 1.0 : 0.86)
+        let fillOpacity: Double = isSelected ? 1.0 : (isHovered ? 1.0 : 0.86)
+        let scaleAnchor: UnitPoint = edge == .right ? .trailing : (edge == .left ? .leading : (edge == .top ? .top : .bottom))
+        let hoverOffset: CGSize = edge == .right ? CGSize(width: -4, height: 0) : (edge == .left ? CGSize(width: 4, height: 0) : (edge == .top ? CGSize(width: 0, height: 3) : CGSize(width: 0, height: -3)))
 
         Button {
             store.openNote(note.id)
@@ -258,16 +264,22 @@ struct EdgeTabsRail: View {
                 shape.stroke(
                     isSelected
                     ? Color.white.opacity(0.85)
-                    : Color.white.opacity(isTargeted ? 0.45 : 0.12),
-                    lineWidth: isSelected ? 1.5 : 1
+                    : Color.white.opacity(isHovered ? 0.62 : 0.12),
+                    lineWidth: isHovered || isSelected ? 1.5 : 1
                 )
             )
             .shadow(
-                color: isDue ? note.accent.color.opacity(pulsePhase ? 0.9 : 0.3) : Color.black.opacity(0.28),
-                radius: isDue ? (pulsePhase ? 10 : 4) : 4,
+                color: isHovered
+                    ? note.accent.color.opacity(0.55)
+                    : (isDue ? note.accent.color.opacity(pulsePhase ? 0.9 : 0.3) : Color.black.opacity(0.28)),
+                radius: isHovered ? 12 : (isDue ? (pulsePhase ? 10 : 4) : 4),
                 x: 0,
-                y: 2
+                y: isHovered ? 4 : 2
             )
+            .brightness(isHovered ? 0.07 : 0)
+            .scaleEffect(isHovered ? 1.07 : 1.0, anchor: scaleAnchor)
+            .offset(isHovered ? hoverOffset : .zero)
+            .animation(.spring(response: 0.26, dampingFraction: 0.72), value: isHovered)
             .contentShape(shape)
         }
         .buttonStyle(.plain)
@@ -304,7 +316,7 @@ struct EdgeTabsRail: View {
                         .font(.system(size: 9, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.85))
                 }
-                if isTargeted {
+                if isTargeted && store.settings.hoverToOpen {
                     Image(systemName: inwardChevron)
                         .font(.system(size: 9, weight: .bold))
                         .foregroundStyle(.white.opacity(0.6 + 0.4 * min(1, store.pullProgress)))
@@ -329,7 +341,7 @@ struct EdgeTabsRail: View {
         let height = size.height
 
         Button {
-            store.createNote()
+            onOpenNewNotePicker()
         } label: {
             ZStack {
                 shape.fill(Color(white: 0.15, opacity: 0.94))
@@ -359,6 +371,10 @@ struct EdgeTabsRail: View {
         }
         .buttonStyle(.plain)
         .help(tr("rail.new_note"))
+        .brightness(hoveringNewNote ? 0.08 : 0)
+        .scaleEffect(hoveringNewNote ? 1.06 : 1.0, anchor: edge == .right ? .trailing : (edge == .left ? .leading : (edge == .top ? .top : .bottom)))
+        .animation(.spring(response: 0.26, dampingFraction: 0.72), value: hoveringNewNote)
+        .onHover { hoveringNewNote = $0 }
         .transition(.opacity)
     }
 }
