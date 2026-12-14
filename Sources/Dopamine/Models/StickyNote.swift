@@ -1,0 +1,86 @@
+import Foundation
+import SwiftUI
+
+enum ScreenEdge: String, Codable, CaseIterable, Identifiable {
+    case right, left, top, bottom
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .right: return "Droite"
+        case .left: return "Gauche"
+        case .top: return "Haut"
+        case .bottom: return "Bas"
+        }
+    }
+
+    var isVertical: Bool { self == .left || self == .right }
+}
+
+enum NoteAccent: String, Codable, CaseIterable, Identifiable {
+    case amber, cobalt, emerald, coral, slate, orchid
+    var id: String { rawValue }
+
+    var color: Color {
+        switch self {
+        case .amber:   return Color(red: 0.96, green: 0.67, blue: 0.22)
+        case .cobalt:  return Color(red: 0.28, green: 0.56, blue: 0.98)
+        case .emerald: return Color(red: 0.22, green: 0.78, blue: 0.56)
+        case .coral:   return Color(red: 0.94, green: 0.42, blue: 0.36)
+        case .slate:   return Color(red: 0.62, green: 0.67, blue: 0.76)
+        case .orchid:  return Color(red: 0.75, green: 0.45, blue: 0.92)
+        }
+    }
+}
+
+struct TaskItem: Identifiable, Codable, Equatable {
+    var id: UUID = UUID()
+    var title: String
+    var isCompleted: Bool = false
+    var dueDate: Date? = nil
+    var ekIdentifier: String? = nil
+
+    var isDue: Bool {
+        guard !isCompleted, let due = dueDate else { return false }
+        return due <= Date()
+    }
+}
+
+struct SyncConflict: Codable, Equatable {
+    var remoteBody: String
+    var detectedAt: Date = Date()
+}
+
+struct StickyNote: Identifiable, Codable, Equatable {
+    var id: UUID = UUID()
+    var title: String
+    var body: String = ""
+    var rtfData: Data? = nil
+    var tasks: [TaskItem] = []
+    var accent: NoteAccent = .cobalt
+    var isPinned: Bool = false
+    var isArchived: Bool = false
+    var updatedAt: Date = Date()
+
+    // Metadata Apple Notes
+    var appleNoteID: String? = nil
+    var lastSyncedBodyHash: String? = nil
+    var conflict: SyncConflict? = nil
+
+    var hasDueReminder: Bool {
+        tasks.contains { $0.isDue }
+    }
+}
+
+struct AppSettings: Codable {
+    var edge: ScreenEdge = .right
+    var syncAppleNotes: Bool = false
+    var syncAppleReminders: Bool = false
+    var hoverToOpen: Bool = true
+    var fontSize: Double = 13.5
+}
+
+struct VaultPayload: Codable {
+    var notes: [StickyNote]
+    var settings: AppSettings
+}

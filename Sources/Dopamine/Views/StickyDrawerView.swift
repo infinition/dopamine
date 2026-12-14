@@ -1,0 +1,288 @@
+import SwiftUI
+
+struct StickyDrawerView: View {
+    @Bindable var store: DopamineStore
+    var note: StickyNote
+    var onOpenSearch: () -> Void
+
+    @State private var showColorPicker = false
+    @State private var showReminderPicker = false
+    @State private var newTaskTitle = ""
+    @State private var newTaskDue = Date().addingTimeInterval(3600)
+    @State private var includeDueDate = false
+
+    private var bindingNote: Binding<StickyNote> {
+        Binding(
+            get: { store.notes.first(where: { $0.id == note.id }) ?? note },
+            set: { store.updateNote($0) }
+        )
+    }
+
+    var body: some View {
+        let current = bindingNote.wrappedValue
+
+        VStack(spacing: 0) {
+            // En-tete
+            HStack(spacing: 8) {
+                Button {
+                    showColorPicker.toggle()
+                } label: {
+                    Circle()
+                        .fill(current.accent.color)
+                        .frame(width: 10, height: 10)
+                }
+                .buttonStyle(.plain)
+                .popover(isPresented: $showColorPicker) {
+                    HStack(spacing: 8) {
+                        ForEach(NoteAccent.allCases) { accent in
+                            Circle()
+                                .fill(accent.color)
+                                .frame(width: 16, height: 16)
+                                .onTapGesture {
+                                    var updated = current
+                                    updated.accent = accent
+                                    store.updateNote(updated)
+                                    showColorPicker = false
+                                }
+                        }
+                    }
+                    .padding(10)
+                }
+
+                TextField("Titre", text: bindingNote.title)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 13.5, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.95))
+
+                Spacer()
+
+                Button {
+                    var updated = current
+                    updated.isPinned.toggle()
+                    store.updateNote(updated)
+                } label: {
+                    Image(systemName: current.isPinned ? "pin.fill" : "pin")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(current.isPinned ? current.accent.color : .white.opacity(0.55))
+                }
+                .buttonStyle(.plain)
+                .help("Epingler la note")
+
+                Button(action: onOpenSearch) {
+                    Image(systemName: "gearshape")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(.white.opacity(0.55))
+                }
+                .buttonStyle(.plain)
+                .help("Recherche et reglages")
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, 12)
+            .padding(.bottom, 8)
+
+            // Barre d'actions rapides
+            HStack(spacing: 12) {
+                Button {
+                    showReminderPicker.toggle()
+                } label: {
+                    Label("Add task", systemImage: "checkmark.square")
+                        .font(.system(size: 11.5, weight: .medium))
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.white.opacity(0.75))
+
+                if current.tasks.contains(where: { $0.isCompleted }) {
+                    Button("Clear done") {
+                        store.clearCompletedTasks(in: current.id)
+                    }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.white.opacity(0.48))
+                }
+
+                Spacer()
+
+                Text("Cmd+B / I / U")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.white.opacity(0.32))
+            }
+            .padding(.horizontal, 14)
+            .padding(.bottom, 8)
+
+            Divider().overlay(Color.white.opacity(0.08))
+
+            // Bandeau conflit Apple Notes
+            if current.conflict != nil {
+                HStack(spacing: 6) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                    Text("Conflit Notes")
+                        .font(.system(size: 11, weight: .semibold))
+                    Spacer()
+                    Button("Mac") { store.resolveConflict(noteID: current.id, strategy: .keepMac) }
+                    Button("Notes") { store.resolveConflict(noteID: current.id, strategy: .keepAppleNotes) }
+                    Button("Les 2") { store.resolveConflict(noteID: current.id, strategy: .keepBoth) }
+                }
+                .font(.system(size: 10.5))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(Color.orange.opacity(0.16))
+            }
+
+            // Ajout rapide de tache avec rappel optionnel
+            if showReminderPicker {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        TextField("Nouvelle tache...", text: $newTaskTitle)
+                            .textFieldStyle(.plain)
+                            .font(.system(size: 12.5))
+                            .onSubmit { commitNewTask(to: current.id) }
+                        Button("OK") { commitNewTask(to: current.id) }
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.mini)
+                    }
+                    HStack {
+                        Toggle("Rappel", isOn: $includeDueDate)
+                            .toggleStyle(.checkbox)
+                            .font(.system(size: 11))
+                        if includeDueDate {
+                            DatePicker("", selection: $newTaskDue, displayedComponents: [.date, .hourAndMinute])
+                                .labelsHidden()
+                                .controlSize(.mini)
+                        }
+                    }
+                }
+                .padding(10)
+                .background(Color.white.opacity(0.05))
+            }
+
+            // Zone checklists (reordonnables) + editeur riche NSTextView
+            VStack(alignment: .leading, spacing: 0) {
+                if !current.tasks.isEmpty {
+                    List {
+                        ForEach(current.tasks) { task in
+                            HStack(alignment: .top, spacing: 8) {
+                                Button {
+                                    var t = task
+                                    t.isCompleted.toggle()
+                                    store.syncTask(t, in: current.id)
+                                } label: {
+                                    Image(systemName: task.isCompleted ? "checkmark.circle.fill" : "circle")
+                                        .font(.system(size: 13))
+                                        .foregroundStyle(
+                                            task.isDue ? current.accent.color :
+                                            (task.isCompleted ? .white.opacity(0.35) : .white.opacity(0.70))
+                                        )
+                                }
+                                .buttonStyle(.plain)
+
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(task.title)
+                                        .font(.system(size: store.settings.fontSize))
+                                        .strikethrough(task.isCompleted)
+                                        .foregroundStyle(task.isCompleted ? .white.opacity(0.4) : .white.opacity(0.92))
+                                    if let due = task.dueDate {
+                                        Text(due.formatted(date: .abbreviated, time: .shortened))
+                                            .font(.system(size: 10.5))
+                                            .foregroundStyle(task.isDue ? current.accent.color : .white.opacity(0.45))
+                                    }
+                                }
+                                Spacer()
+                            }
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                            .listRowInsets(EdgeInsets(top: 3, leading: 14, bottom: 3, trailing: 14))
+                        }
+                        .onMove { source, destination in
+                            store.moveTasks(in: current.id, from: source, to: destination)
+                        }
+                    }
+                    .listStyle(.plain)
+                    .scrollContentBackground(.hidden)
+                    .frame(maxHeight: min(CGFloat(current.tasks.count) * 38 + 12, 180))
+
+                    Divider().overlay(Color.white.opacity(0.06))
+                }
+
+                RichTextEditor(
+                    plainText: bindingNote.body,
+                    rtfData: bindingNote.rtfData,
+                    fontSize: store.settings.fontSize
+                )
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+            }
+
+            Divider().overlay(Color.white.opacity(0.08))
+
+            // Pied de note : Archive, Delete, Dictee locale
+            HStack {
+                Button {
+                    store.archiveNote(current.id)
+                } label: {
+                    Label("Archive", systemImage: "archivebox")
+                        .font(.system(size: 11))
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.white.opacity(0.50))
+
+                Button {
+                    store.deleteNote(current.id)
+                } label: {
+                    Label("Delete", systemImage: "trash")
+                        .font(.system(size: 11))
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.white.opacity(0.50))
+                .padding(.leading, 8)
+
+                Spacer()
+
+                Button {
+                    store.voice.toggle { transcript in
+                        var updated = current
+                        updated.body += (updated.body.isEmpty ? "" : "\n") + transcript
+                        updated.rtfData = nil
+                        store.updateNote(updated)
+                    }
+                } label: {
+                    Image(systemName: store.voice.isRecording ? "waveform.circle.fill" : "mic.circle.fill")
+                        .font(.system(size: 20))
+                        .foregroundStyle(store.voice.isRecording ? .red : current.accent.color)
+                }
+                .buttonStyle(.plain)
+                .help("Dictee locale sur Mac (Ctrl+Option+Espace)")
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 9)
+        }
+        .frame(width: 344)
+        .background(
+            ZStack {
+                VisualEffectBlur(material: .hudWindow, blendingMode: .behindWindow)
+                Color(red: 0.09, green: 0.095, blue: 0.11, opacity: 0.72)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .stroke(
+                    current.hasDueReminder ? current.accent.color : Color.white.opacity(0.12),
+                    lineWidth: current.hasDueReminder ? 1.8 : 1
+                )
+        )
+        .shadow(
+            color: current.hasDueReminder ? current.accent.color.opacity(0.45) : .black.opacity(0.42),
+            radius: current.hasDueReminder ? 18 : 14
+        )
+    }
+
+    private func commitNewTask(to noteID: UUID) {
+        let trimmed = newTaskTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        store.addTask(to: noteID, title: trimmed, due: includeDueDate ? newTaskDue : nil)
+        newTaskTitle = ""
+        includeDueDate = false
+        showReminderPicker = false
+    }
+}

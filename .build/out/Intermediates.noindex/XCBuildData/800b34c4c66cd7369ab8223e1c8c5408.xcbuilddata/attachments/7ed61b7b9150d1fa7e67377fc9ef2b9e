@@ -1,0 +1,81 @@
+{
+  "" : {
+    "const-values" : "/Users/infinition/Downloads/Dopamine/.build/out/Intermediates.noindex/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/Dopamine-primary.swiftconstvalues",
+    "dependencies" : "/Users/infinition/Downloads/Dopamine/.build/out/Intermediates.noindex/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/Dopamine-primary.d",
+    "diagnostics" : "/Users/infinition/Downloads/Dopamine/.build/out/Intermediates.noindex/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/Dopamine-primary.dia",
+    "emit-module-dependencies" : "/Users/infinition/Downloads/Dopamine/.build/out/Intermediates.noindex/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/Dopamine-primary-emit-module.d",
+    "emit-module-diagnostics" : "/Users/infinition/Downloads/Dopamine/.build/out/Intermediates.noindex/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/Dopamine-primary-emit-module.dia",
+    "pch" : "/Users/infinition/Downloads/Dopamine/.build/out/Intermediates.noindex/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/Dopamine-primary-Bridging-header.pch",
+    "swift-dependencies" : "/Users/infinition/Downloads/Dopamine/.build/out/Intermediates.noindex/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/Dopamine-primary.swiftdeps"
+  },
+  "/Users/infinition/Downloads/Dopamine/Sources/Dopamine/App/DopamineApp.swift" : {
+    "index-unit-output-path" : "/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/DopamineApp.o",
+    "llvm-bc" : "/Users/infinition/Downloads/Dopamine/.build/out/Intermediates.noindex/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/DopamineApp.bc",
+    "object" : "/Users/infinition/Downloads/Dopamine/.build/out/Intermediates.noindex/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/DopamineApp.o"
+  },
+  "/Users/infinition/Downloads/Dopamine/Sources/Dopamine/App/DopamineStore.swift" : {
+    "index-unit-output-path" : "/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/DopamineStore.o",
+    "llvm-bc" : "/Users/infinition/Downloads/Dopamine/.build/out/Intermediates.noindex/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/DopamineStore.bc",
+    "object" : "/Users/infinition/Downloads/Dopamine/.build/out/Intermediates.noindex/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/DopamineStore.o"
+  },
+  "/Users/infinition/Downloads/Dopamine/Sources/Dopamine/Models/StickyNote.swift" : {
+    "index-unit-output-path" : "/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/StickyNote.o",
+    "llvm-bc" : "/Users/infinition/Downloads/Dopamine/.build/out/Intermediates.noindex/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/StickyNote.bc",
+    "object" : "/Users/infinition/Downloads/Dopamine/.build/out/Intermediates.noindex/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/StickyNote.o"
+  },
+  "/Users/infinition/Downloads/Dopamine/Sources/Dopamine/Services/AppleNotesSync.swift" : {
+    "index-unit-output-path" : "/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/AppleNotesSync.o",
+    "llvm-bc" : "/Users/infinition/Downloads/Dopamine/.build/out/Intermediates.noindex/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/AppleNotesSync.bc",
+    "object" : "/Users/infinition/Downloads/Dopamine/.build/out/Intermediates.noindex/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/AppleNotesSync.o"
+  },
+  "/Users/infinition/Downloads/Dopamine/Sources/Dopamine/Services/GlobalHotKeyManager.swift" : {
+    "index-unit-output-path" : "/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/GlobalHotKeyManager.o",
+    "llvm-bc" : "/Users/infinition/Downloads/Dopamine/.build/out/Intermediates.noindex/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/GlobalHotKeyManager.bc",
+    "object" : "/Users/infinition/Downloads/Dopamine/.build/out/Intermediates.noindex/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/GlobalHotKeyManager.o"
+  },
+  "/Users/infinition/Downloads/Dopamine/Sources/Dopamine/Services/RemindersSync.swift" : {
+    "index-unit-output-path" : "/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/RemindersSync.o",
+    "llvm-bc" : "/Users/infinition/Downloads/Dopamine/.build/out/Intermediates.noindex/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/RemindersSync.bc",
+    "object" : "/Users/infinition/Downloads/Dopamine/.build/out/Intermediates.noindex/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/RemindersSync.o"
+  },
+  "/Users/infinition/Downloads/Dopamine/Sources/Dopamine/Services/VaultStorage.swift" : {
+    "index-unit-output-path" : "/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/VaultStorage.o",
+    "llvm-bc" : "/Users/infinition/Downloads/Dopamine/.build/out/Intermediates.noindex/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/VaultStorage.bc",
+    "object" : "/Users/infinition/Downloads/Dopamine/.build/out/Intermediates.noindex/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/VaultStorage.o"
+  },
+  "/Users/infinition/Downloads/Dopamine/Sources/Dopamine/Services/VoiceDictationService.swift" : {
+    "index-unit-output-path" : "/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/VoiceDictationService.o",
+    "llvm-bc" : "/Users/infinition/Downloads/Dopamine/.build/out/Intermediates.noindex/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/VoiceDictationService.bc",
+    "object" : "/Users/infinition/Downloads/Dopamine/.build/out/Intermediates.noindex/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/VoiceDictationService.o"
+  },
+  "/Users/infinition/Downloads/Dopamine/Sources/Dopamine/Views/EdgeTabsView.swift" : {
+    "index-unit-output-path" : "/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/EdgeTabsView.o",
+    "llvm-bc" : "/Users/infinition/Downloads/Dopamine/.build/out/Intermediates.noindex/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/EdgeTabsView.bc",
+    "object" : "/Users/infinition/Downloads/Dopamine/.build/out/Intermediates.noindex/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/EdgeTabsView.o"
+  },
+  "/Users/infinition/Downloads/Dopamine/Sources/Dopamine/Views/RichTextEditor.swift" : {
+    "index-unit-output-path" : "/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/RichTextEditor.o",
+    "llvm-bc" : "/Users/infinition/Downloads/Dopamine/.build/out/Intermediates.noindex/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/RichTextEditor.bc",
+    "object" : "/Users/infinition/Downloads/Dopamine/.build/out/Intermediates.noindex/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/RichTextEditor.o"
+  },
+  "/Users/infinition/Downloads/Dopamine/Sources/Dopamine/Views/SearchWindowView.swift" : {
+    "index-unit-output-path" : "/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/SearchWindowView.o",
+    "llvm-bc" : "/Users/infinition/Downloads/Dopamine/.build/out/Intermediates.noindex/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/SearchWindowView.bc",
+    "object" : "/Users/infinition/Downloads/Dopamine/.build/out/Intermediates.noindex/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/SearchWindowView.o"
+  },
+  "/Users/infinition/Downloads/Dopamine/Sources/Dopamine/Views/StickyDrawerView.swift" : {
+    "index-unit-output-path" : "/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/StickyDrawerView.o",
+    "llvm-bc" : "/Users/infinition/Downloads/Dopamine/.build/out/Intermediates.noindex/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/StickyDrawerView.bc",
+    "object" : "/Users/infinition/Downloads/Dopamine/.build/out/Intermediates.noindex/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/StickyDrawerView.o"
+  },
+  "/Users/infinition/Downloads/Dopamine/Sources/Dopamine/Views/VisualEffectBlur.swift" : {
+    "index-unit-output-path" : "/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/VisualEffectBlur.o",
+    "llvm-bc" : "/Users/infinition/Downloads/Dopamine/.build/out/Intermediates.noindex/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/VisualEffectBlur.bc",
+    "object" : "/Users/infinition/Downloads/Dopamine/.build/out/Intermediates.noindex/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/VisualEffectBlur.o"
+  },
+  "/Users/infinition/Downloads/Dopamine/Sources/Dopamine/Windows/EdgePanelController.swift" : {
+    "index-unit-output-path" : "/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/EdgePanelController.o",
+    "llvm-bc" : "/Users/infinition/Downloads/Dopamine/.build/out/Intermediates.noindex/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/EdgePanelController.bc",
+    "object" : "/Users/infinition/Downloads/Dopamine/.build/out/Intermediates.noindex/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/EdgePanelController.o"
+  }
+}
