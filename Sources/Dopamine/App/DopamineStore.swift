@@ -298,6 +298,16 @@ final class DopamineStore {
 
     func openNote(_ id: UUID) {
         resetPullState(animated: false)
+        if activeNoteID != id {
+            var unpinned = false
+            for idx in notes.indices where notes[idx].id != id && notes[idx].isPinned {
+                notes[idx].isPinned = false
+                unpinned = true
+            }
+            if unpinned {
+                persist()
+            }
+        }
         activeNoteID = id
         withAnimation(.spring(response: 0.28, dampingFraction: 0.84)) {
             isDrawerOpen = true
