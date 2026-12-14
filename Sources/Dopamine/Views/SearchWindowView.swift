@@ -1,13 +1,15 @@
 import SwiftUI
 
 enum SidebarSection: String, CaseIterable, Identifiable {
-    case search = "Search notes"
-    case archived = "Archived"
-    case general = "General"
-    case sync = "Apple Sync"
-    case shortcuts = "Shortcuts"
+    case search = "sidebar.search"
+    case archived = "sidebar.archived"
+    case general = "sidebar.general"
+    case sync = "sidebar.sync"
+    case shortcuts = "sidebar.shortcuts"
 
     var id: String { rawValue }
+    var title: String { tr(rawValue) }
+
     var icon: String {
         switch self {
         case .search: return "magnifyingglass"
@@ -40,7 +42,7 @@ struct SearchWindowView: View {
     var body: some View {
         NavigationSplitView {
             List(SidebarSection.allCases, selection: $section) { item in
-                Label(item.rawValue, systemImage: item.icon)
+                Label(item.title, systemImage: item.icon)
                     .tag(item)
             }
             .listStyle(.sidebar)
@@ -65,11 +67,11 @@ struct SearchWindowView: View {
         VStack(spacing: 0) {
             HStack {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Rechercher dans tes notes actives et archivees...", text: $query)
+                TextField(tr("search.placeholder"), text: $query)
                     .textFieldStyle(.plain)
                 Spacer()
                 if let id = previewNoteID {
-                    Button("Open on the side") {
+                    Button(tr("search.open_side")) {
                         store.restoreNote(id)
                         store.openNote(id)
                     }
@@ -86,7 +88,7 @@ struct SearchWindowView: View {
                         Circle().fill(note.accent.color).frame(width: 8, height: 8)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(note.title).font(.system(size: 13, weight: .semibold))
-                            Text(note.body.isEmpty ? "\(note.tasks.count) taches" : note.body)
+                            Text(note.body.isEmpty ? trPlural("note.task_count", count: note.tasks.count) : note.body)
                                 .font(.system(size: 11.5))
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
@@ -115,7 +117,7 @@ struct SearchWindowView: View {
                         .padding(20)
                     }
                 } else {
-                    ContentUnavailableView("Selectionne une note", systemImage: "note.text")
+                    ContentUnavailableView(tr("search.empty_selection"), systemImage: "note.text")
                 }
             }
         }
@@ -123,7 +125,7 @@ struct SearchWindowView: View {
 
     private var generalSettingsView: some View {
         Form {
-            Picker("Bord d'ecran", selection: $store.settings.edge) {
+            Picker(tr("settings.general.edge"), selection: $store.settings.edge) {
                 ForEach(ScreenEdge.allCases) { edge in
                     Text(edge.label).tag(edge)
                 }
@@ -133,13 +135,25 @@ struct SearchWindowView: View {
                 onEdgeChanged()
             }
 
-            Toggle("Ouvrir la note au survol de l'onglet", isOn: $store.settings.hoverToOpen)
+            Toggle(tr("settings.general.hover"), isOn: $store.settings.hoverToOpen)
                 .onChange(of: store.settings.hoverToOpen) { _, _ in store.persist() }
 
             Slider(value: $store.settings.fontSize, in: 11...18, step: 0.5) {
-                Text("Taille du texte (\(String(format: "%.1f", store.settings.fontSize)) pt)")
+                Text(tr("settings.general.font_size", trDecimal(store.settings.fontSize)))
             }
             .onChange(of: store.settings.fontSize) { _, _ in store.persist() }
+
+            Picker(
+                tr("settings.general.language"),
+                selection: Binding(
+                    get: { store.settings.language },
+                    set: { store.setLanguage($0) }
+                )
+            ) {
+                Text(tr("settings.general.language.system")).tag(AppLanguage.system)
+                Text(tr("settings.general.language.english")).tag(AppLanguage.english)
+                Text(tr("settings.general.language.french")).tag(AppLanguage.french)
+            }
         }
         .formStyle(.grouped)
         .padding()
@@ -147,21 +161,21 @@ struct SearchWindowView: View {
 
     private var syncSettingsView: some View {
         Form {
-            Section("Synchronisation iPhone sans app iOS") {
-                Toggle("Synchroniser les textes avec Apple Notes (dossier Dopamine)", isOn: $store.settings.syncAppleNotes)
+            Section(tr("settings.sync.section")) {
+                Toggle(tr("settings.sync.notes"), isOn: $store.settings.syncAppleNotes)
                     .onChange(of: store.settings.syncAppleNotes) { _, _ in
                         store.persist()
                         store.restartNotesSyncLoopIfNeeded()
                     }
 
-                Toggle("Synchroniser les taches et rappels avec Apple Rappels (liste Dopamine)", isOn: $store.settings.syncAppleReminders)
+                Toggle(tr("settings.sync.reminders"), isOn: $store.settings.syncAppleReminders)
                     .onChange(of: store.settings.syncAppleReminders) { _, _ in
                         store.persist()
                         store.configureRemindersObserver()
                     }
             }
-            Section("Confidentialite & Batterie") {
-                Text("Stockage local chiffre AES-256-GCM (cle dans le Trousseau macOS). Synchro Rappels 100% evenementielle (zero polling).")
+            Section(tr("settings.sync.privacy_section")) {
+                Text(tr("settings.sync.privacy_text"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -172,14 +186,14 @@ struct SearchWindowView: View {
 
     private var shortcutsView: some View {
         Form {
-            Section("Raccourcis globaux (tous les Spaces)") {
-                LabeledContent("Ouvrir / fermer la note active", value: "Option + A")
-                LabeledContent("Dictee vocale locale", value: "Ctrl + Option + Espace")
-                LabeledContent("Nouvelle note", value: "Option + N")
+            Section(tr("shortcuts.global.section")) {
+                LabeledContent(tr("shortcuts.toggle"), value: tr("shortcut.option_a"))
+                LabeledContent(tr("shortcuts.dictation"), value: tr("shortcut.dictation"))
+                LabeledContent(tr("shortcuts.new_note"), value: tr("shortcut.option_n"))
             }
-            Section("Editeur de texte") {
-                LabeledContent("Gras / Italique / Souligne", value: "Cmd + B / I / U")
-                LabeledContent("Deplacer les onglets de bord", value: "Glisser la poignee sur le rail")
+            Section(tr("shortcuts.editor.section")) {
+                LabeledContent(tr("shortcuts.formatting"), value: tr("shortcut.format"))
+                LabeledContent(tr("shortcuts.move_rail"), value: tr("shortcuts.move_rail_value"))
             }
         }
         .formStyle(.grouped)

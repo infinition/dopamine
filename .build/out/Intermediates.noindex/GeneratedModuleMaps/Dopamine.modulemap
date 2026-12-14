@@ -1,0 +1,4 @@
+module Dopamine {
+header "Dopamine-Swift.h"
+export *
+}

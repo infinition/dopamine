@@ -10,6 +10,14 @@ actor AppleNotesSync {
         return digest.map { String(format: "%02x", $0) }.joined()
     }
 
+    static func escapeHTML(_ text: String) -> String {
+        text
+            .replacingOccurrences(of: "&", with: "&amp;")
+            .replacingOccurrences(of: "<", with: "&lt;")
+            .replacingOccurrences(of: ">", with: "&gt;")
+            .replacingOccurrences(of: "\"", with: "&quot;")
+    }
+
     func isNotesAppRunning() -> Bool {
         NSWorkspace.shared.runningApplications.contains {
             $0.bundleIdentifier == "com.apple.Notes"
@@ -43,13 +51,10 @@ actor AppleNotesSync {
             end tell
         end run
         """
-        let htmlBody = body
-            .replacingOccurrences(of: "&", with: "&amp;")
-            .replacingOccurrences(of: "<", with: "&lt;")
-            .replacingOccurrences(of: ">", with: "&gt;")
-            .replacingOccurrences(of: "\n", with: "<br>")
+        let htmlTitle = Self.escapeHTML(title)
+        let htmlBody = Self.escapeHTML(body).replacingOccurrences(of: "\n", with: "<br>")
 
-        let output = runOSAScript(script, args: [folderName, title, htmlBody, existingID ?? ""])
+        let output = runOSAScript(script, args: [folderName, htmlTitle, htmlBody, existingID ?? ""])
         return output?.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 

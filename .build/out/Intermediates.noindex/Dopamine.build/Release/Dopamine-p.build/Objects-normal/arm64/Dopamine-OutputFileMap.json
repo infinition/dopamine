@@ -18,6 +18,11 @@
     "llvm-bc" : "/Users/infinition/Downloads/Dopamine/.build/out/Intermediates.noindex/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/DopamineStore.bc",
     "object" : "/Users/infinition/Downloads/Dopamine/.build/out/Intermediates.noindex/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/DopamineStore.o"
   },
+  "/Users/infinition/Downloads/Dopamine/Sources/Dopamine/Localization/L10n.swift" : {
+    "index-unit-output-path" : "/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/L10n.o",
+    "llvm-bc" : "/Users/infinition/Downloads/Dopamine/.build/out/Intermediates.noindex/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/L10n.bc",
+    "object" : "/Users/infinition/Downloads/Dopamine/.build/out/Intermediates.noindex/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/L10n.o"
+  },
   "/Users/infinition/Downloads/Dopamine/Sources/Dopamine/Models/StickyNote.swift" : {
     "index-unit-output-path" : "/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/StickyNote.o",
     "llvm-bc" : "/Users/infinition/Downloads/Dopamine/.build/out/Intermediates.noindex/Dopamine.build/Release/Dopamine-p.build/Objects-normal/arm64/StickyNote.bc",

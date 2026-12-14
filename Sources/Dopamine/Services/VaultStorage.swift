@@ -3,9 +3,10 @@ import CryptoKit
 import Security
 
 final class VaultStorage {
-    private let service = "fr.0xid.dopamine.vault"
+    private let service = "com.infinition.dopamine.vault"
     private let account = "master-key"
     private let fileURL: URL
+    private var cachedKey: SymmetricKey?
 
     init() {
         let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
@@ -31,10 +32,13 @@ final class VaultStorage {
               let encoded = try? JSONEncoder().encode(payload),
               let sealed = try? AES.GCM.seal(encoded, using: key),
               let combined = sealed.combined else { return }
-        try? combined.write(to: fileURL, options: [.atomic, .completeFileProtection])
+        try? combined.write(to: fileURL, options: [.atomic])
     }
 
     private func loadOrCreateKey() -> SymmetricKey? {
+        if let cachedKey {
+            return cachedKey
+        }
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -45,7 +49,9 @@ final class VaultStorage {
         var result: AnyObject?
         if SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
            let data = result as? Data {
-            return SymmetricKey(data: data)
+            let key = SymmetricKey(data: data)
+            cachedKey = key
+            return key
         }
 
         let newKey = SymmetricKey(size: .bits256)
@@ -57,7 +63,11 @@ final class VaultStorage {
             kSecValueData as String: keyData,
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         ]
-        SecItemAdd(addQuery as CFDictionary, nil)
+        let status = SecItemAdd(addQuery as CFDictionary, nil)
+        guard status == errSecSuccess || status == errSecDuplicateItem else {
+            return nil
+        }
+        cachedKey = newKey
         return newKey
     }
 }

@@ -1,0 +1,10 @@
+Target dependency graph (4 targets)
+Target 'AllIncludingTests' in project 'Aggregate'
+➜ Explicit dependency on target 'DopamineTests-product' in project 'Dopamine'
+➜ Dependency on target 'DopamineTests-product' in project 'Dopamine' via transitive dependency through 'DopamineTests-test-runner'
+➜ Explicit dependency on target 'Dopamine-product' in project 'Dopamine'
+Target 'DopamineTests-product' in project 'Dopamine'
+➜ Explicit dependency on target 'Dopamine-product' in project 'Dopamine'
+➜ Explicit dependency on target 'Dopamine' in project 'Dopamine'
+Target 'Dopamine' in project 'Dopamine' (no dependencies)
+Target 'Dopamine-product' in project 'Dopamine' (no dependencies)

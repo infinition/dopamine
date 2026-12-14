@@ -1,0 +1,4 @@
+Target dependency graph (2 targets)
+Target 'AllExcludingTests' in project 'Aggregate'
+➜ Explicit dependency on target 'Dopamine-product' in project 'Dopamine'
+Target 'Dopamine-product' in project 'Dopamine' (no dependencies)

@@ -6,6 +6,10 @@ final class RemindersSync {
     private let listTitle = "Dopamine"
     private var changeObserver: NSObjectProtocol?
 
+    var hasAccess: Bool {
+        EKEventStore.authorizationStatus(for: .reminder) == .fullAccess
+    }
+
     func startObservingChanges(onChange: @escaping () -> Void) {
         stopObservingChanges()
         changeObserver = NotificationCenter.default.addObserver(
@@ -25,7 +29,8 @@ final class RemindersSync {
     }
 
     func requestAccess() async -> Bool {
-        (try? await store.requestFullAccessToReminders()) ?? false
+        if hasAccess { return true }
+        return (try? await store.requestFullAccessToReminders()) ?? false
     }
 
     private func getOrCreateCalendar() -> EKCalendar? {
@@ -34,13 +39,21 @@ final class RemindersSync {
         }
         let cal = EKCalendar(for: .reminder, eventStore: store)
         cal.title = listTitle
-        cal.source = store.defaultCalendarForNewReminders()?.source
-        try? store.saveCalendar(cal, commit: true)
-        return cal
+        let source = store.defaultCalendarForNewReminders()?.source
+            ?? store.sources.first(where: { $0.sourceType == .local })
+            ?? store.sources.first
+        guard let source else { return nil }
+        cal.source = source
+        do {
+            try store.saveCalendar(cal, commit: true)
+            return cal
+        } catch {
+            return nil
+        }
     }
 
     func upsert(task: TaskItem, noteTitle: String) -> String? {
-        guard let calendar = getOrCreateCalendar() else { return nil }
+        guard hasAccess, let calendar = getOrCreateCalendar() else { return nil }
 
         let reminder: EKReminder
         if let ekID = task.ekIdentifier,
@@ -52,7 +65,7 @@ final class RemindersSync {
         }
 
         reminder.title = task.title
-        reminder.notes = "Dopamine: \(noteTitle)"
+        reminder.notes = tr("reminders.note_prefix", noteTitle)
         reminder.isCompleted = task.isCompleted
 
         if let due = task.dueDate {
@@ -66,12 +79,33 @@ final class RemindersSync {
             reminder.alarms = nil
         }
 
-        try? store.save(reminder, commit: true)
-        return reminder.calendarItemIdentifier
+        do {
+            try store.save(reminder, commit: true)
+            return reminder.calendarItemIdentifier
+        } catch {
+            return nil
+        }
+    }
+
+    func delete(identifiers: [String]) {
+        guard hasAccess, !identifiers.isEmpty else { return }
+        var didChange = false
+        for identifier in identifiers {
+            guard let reminder = store.calendarItem(withIdentifier: identifier) as? EKReminder else { continue }
+            do {
+                try store.remove(reminder, commit: false)
+                didChange = true
+            } catch {
+                continue
+            }
+        }
+        if didChange {
+            try? store.commit()
+        }
     }
 
     func fetchCompletionStates() async -> [String: (title: String, completed: Bool, due: Date?)] {
-        guard let calendar = getOrCreateCalendar() else { return [:] }
+        guard hasAccess, let calendar = getOrCreateCalendar() else { return [:] }
         let predicate = store.predicateForReminders(in: [calendar])
         return await withCheckedContinuation { continuation in
             store.fetchReminders(matching: predicate) { reminders in

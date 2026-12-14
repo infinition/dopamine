@@ -20,6 +20,11 @@ let package = Package(
                 .linkedFramework("Security"),
                 .linkedFramework("AppKit")
             ]
+        ),
+        .testTarget(
+            name: "DopamineTests",
+            dependencies: ["Dopamine"],
+            path: "Tests/DopamineTests"
         )
     ]
 )

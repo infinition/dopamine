@@ -4,9 +4,12 @@ import Carbon.HIToolbox
 
 @main
 struct DopamineMain {
+    private static var delegate: AppDelegate?
+
     static func main() {
         let app = NSApplication.shared
         let delegate = AppDelegate()
+        Self.delegate = delegate
         app.delegate = delegate
         app.setActivationPolicy(.accessory)
         app.run()
@@ -20,12 +23,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        setupMainMenu()
         setupMenuBar()
         edgeController = EdgePanelController(
             store: store,
             openSearchWindow: { [weak self] in self?.showSearchWindow() }
         )
         registerGlobalHotKeys()
+        NotificationCenter.default.addObserver(
+            forName: .dopamineLanguageDidChange,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.setupMainMenu()
+            self?.setupMenuBar()
+        }
     }
 
     private func registerGlobalHotKeys() {
@@ -47,19 +59,68 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    private func setupMainMenu() {
+        let mainMenu = NSMenu()
+
+        let appMenuItem = NSMenuItem()
+        let appMenu = NSMenu()
+        let quitItem = NSMenuItem(title: tr("menu.quit"), action: #selector(quitAction), keyEquivalent: "q")
+        quitItem.target = self
+        appMenu.addItem(quitItem)
+        appMenuItem.submenu = appMenu
+        mainMenu.addItem(appMenuItem)
+
+        let editMenuItem = NSMenuItem()
+        let editMenu = NSMenu(title: tr("menu.edit"))
+        editMenu.addItem(NSMenuItem(title: tr("menu.undo"), action: Selector(("undo:")), keyEquivalent: "z"))
+        let redoItem = NSMenuItem(title: tr("menu.redo"), action: Selector(("redo:")), keyEquivalent: "z")
+        redoItem.keyEquivalentModifierMask = [.command, .shift]
+        editMenu.addItem(redoItem)
+        editMenu.addItem(.separator())
+        editMenu.addItem(NSMenuItem(title: tr("menu.cut"), action: #selector(NSText.cut(_:)), keyEquivalent: "x"))
+        editMenu.addItem(NSMenuItem(title: tr("menu.copy"), action: #selector(NSText.copy(_:)), keyEquivalent: "c"))
+        editMenu.addItem(NSMenuItem(title: tr("menu.paste"), action: #selector(NSText.paste(_:)), keyEquivalent: "v"))
+        editMenu.addItem(NSMenuItem(title: tr("menu.select_all"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a"))
+        editMenuItem.submenu = editMenu
+        mainMenu.addItem(editMenuItem)
+
+        let windowMenuItem = NSMenuItem()
+        let windowMenu = NSMenu(title: tr("menu.window"))
+        windowMenu.addItem(NSMenuItem(title: tr("menu.close"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w"))
+        windowMenuItem.submenu = windowMenu
+        mainMenu.addItem(windowMenuItem)
+
+        NSApp.mainMenu = mainMenu
+    }
+
     private func setupMenuBar() {
-        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        if let button = statusItem?.button {
-            button.image = NSImage(systemSymbolName: "rectangle.righthalf.inset.filled", accessibilityDescription: "Dopamine")
+        if let existing = statusItem {
+            NSStatusBar.system.removeStatusItem(existing)
+            statusItem = nil
+        }
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        statusItem = item
+        if let button = item.button {
+            let image = NSImage(systemSymbolName: "rectangle.righthalf.inset.filled", accessibilityDescription: "Dopamine")
+            image?.isTemplate = true
+            button.image = image
         }
 
         let menu = NSMenu()
-        menu.addItem(NSMenuItem(title: "Ouvrir / Fermer (Option+A)", action: #selector(toggleAction), keyEquivalent: ""))
-        menu.addItem(NSMenuItem(title: "Nouvelle note (Option+N)", action: #selector(newNoteAction), keyEquivalent: "n"))
-        menu.addItem(NSMenuItem(title: "Rechercher & Reglages...", action: #selector(openSearchAction), keyEquivalent: ","))
+        let toggleItem = NSMenuItem(title: tr("menu.toggle_drawer"), action: #selector(toggleAction), keyEquivalent: "")
+        toggleItem.target = self
+        menu.addItem(toggleItem)
+        let newNoteItem = NSMenuItem(title: tr("menu.new_note"), action: #selector(newNoteAction), keyEquivalent: "n")
+        newNoteItem.target = self
+        menu.addItem(newNoteItem)
+        let searchItem = NSMenuItem(title: tr("menu.search_settings"), action: #selector(openSearchAction), keyEquivalent: ",")
+        searchItem.target = self
+        menu.addItem(searchItem)
         menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: "Quitter Dopamine", action: #selector(quitAction), keyEquivalent: "q"))
-        statusItem?.menu = menu
+        let quitItem = NSMenuItem(title: tr("menu.quit"), action: #selector(quitAction), keyEquivalent: "q")
+        quitItem.target = self
+        menu.addItem(quitItem)
+        item.menu = menu
     }
 
     @objc private func toggleAction() {

@@ -2,7 +2,7 @@ import SwiftUI
 
 struct EdgeOverlayContainer: View {
     @Bindable var store: DopamineStore
-    var onLayoutNeedUpdate: (Bool) -> Void
+    var onLayoutNeedUpdate: () -> Void
     var onSnapToNearestEdge: () -> Void
     var onOpenSearch: () -> Void
 
@@ -35,7 +35,6 @@ struct EdgeOverlayContainer: View {
                             StickyDrawerView(store: store, note: note, onOpenSearch: onOpenSearch)
                                 .transition(.move(edge: .bottom).combined(with: .opacity))
                         }
-                        Spacer(minLength: 0)
                         EdgeTabsRail(store: store, onSnapToNearestEdge: onSnapToNearestEdge)
                     } else {
                         EdgeTabsRail(store: store, onSnapToNearestEdge: onSnapToNearestEdge)
@@ -43,9 +42,13 @@ struct EdgeOverlayContainer: View {
                             StickyDrawerView(store: store, note: note, onOpenSearch: onOpenSearch)
                                 .transition(.move(edge: .top).combined(with: .opacity))
                         }
-                        Spacer(minLength: 0)
                     }
                 }
+                .frame(
+                    maxWidth: .infinity,
+                    maxHeight: .infinity,
+                    alignment: store.settings.edge == .top ? .top : .bottom
+                )
             }
         }
         .padding(.vertical, 8)
@@ -62,8 +65,17 @@ struct EdgeOverlayContainer: View {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: item)
             }
         }
-        .onChange(of: store.isDrawerOpen) { _, open in
-            onLayoutNeedUpdate(open)
+        .onChange(of: store.isDrawerOpen) { _, _ in
+            onLayoutNeedUpdate()
+        }
+        .onChange(of: store.isRailHovered) { _, _ in
+            onLayoutNeedUpdate()
+        }
+        .onChange(of: store.settings.edge) { _, _ in
+            onLayoutNeedUpdate()
+        }
+        .onChange(of: store.activeNotes.count) { _, _ in
+            onLayoutNeedUpdate()
         }
     }
 }
@@ -88,7 +100,7 @@ struct EdgeTabsRail: View {
                     .foregroundStyle(.white.opacity(0.45))
                     .padding(5)
                     .background(Circle().fill(Color(white: 0.14, opacity: 0.85)))
-                    .help("Glisser pour deplacer sur un autre bord de l'ecran")
+                    .help(tr("rail.drag_help"))
                     .gesture(
                         DragGesture(minimumDistance: 12)
                             .onEnded { _ in onSnapToNearestEdge() }
@@ -115,6 +127,8 @@ struct EdgeTabsRail: View {
                                 .font(.system(size: 12, weight: .medium))
                                 .foregroundStyle(.white.opacity(0.92))
                                 .lineLimit(1)
+                                .truncationMode(.tail)
+                                .frame(maxWidth: 130, alignment: .leading)
                                 .transition(.opacity.combined(with: .scale(scale: 0.94)))
                         }
                     }
@@ -158,8 +172,9 @@ struct EdgeTabsRail: View {
                         Image(systemName: "plus")
                             .font(.system(size: 11, weight: .semibold))
                         if store.isRailHovered && !store.isDrawerOpen {
-                            Text("New sticky")
+                            Text(tr("rail.new_note"))
                                 .font(.system(size: 11.5, weight: .medium))
+                                .lineLimit(1)
                         }
                     }
                     .foregroundStyle(.white.opacity(0.75))

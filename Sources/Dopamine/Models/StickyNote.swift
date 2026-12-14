@@ -7,10 +7,10 @@ enum ScreenEdge: String, Codable, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .right: return "Droite"
-        case .left: return "Gauche"
-        case .top: return "Haut"
-        case .bottom: return "Bas"
+        case .right: return tr("edge.right")
+        case .left: return tr("edge.left")
+        case .top: return tr("edge.top")
+        case .bottom: return tr("edge.bottom")
         }
     }
 
@@ -65,6 +65,7 @@ struct StickyNote: Identifiable, Codable, Equatable {
     // Metadata Apple Notes
     var appleNoteID: String? = nil
     var lastSyncedBodyHash: String? = nil
+    var lastSyncedTitleHash: String? = nil
     var conflict: SyncConflict? = nil
 
     var hasDueReminder: Bool {
@@ -78,6 +79,23 @@ struct AppSettings: Codable {
     var syncAppleReminders: Bool = false
     var hoverToOpen: Bool = true
     var fontSize: Double = 13.5
+    var language: AppLanguage = .system
+
+    enum CodingKeys: String, CodingKey {
+        case edge, syncAppleNotes, syncAppleReminders, hoverToOpen, fontSize, language
+    }
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        edge = try container.decodeIfPresent(ScreenEdge.self, forKey: .edge) ?? .right
+        syncAppleNotes = try container.decodeIfPresent(Bool.self, forKey: .syncAppleNotes) ?? false
+        syncAppleReminders = try container.decodeIfPresent(Bool.self, forKey: .syncAppleReminders) ?? false
+        hoverToOpen = try container.decodeIfPresent(Bool.self, forKey: .hoverToOpen) ?? true
+        fontSize = try container.decodeIfPresent(Double.self, forKey: .fontSize) ?? 13.5
+        language = try container.decodeIfPresent(AppLanguage.self, forKey: .language) ?? .system
+    }
 }
 
 struct VaultPayload: Codable {

@@ -5,11 +5,11 @@
       "name" : "Dopamine",
       "path" : "/Users/infinition/Downloads/Dopamine",
       "projects" : [
-        "2d3d81900ac6f12ff32ab6e32e98c47e68ce7c287b9c2a5b92cec00f7c03fbe2",
-        "d6a1fdd986ca94db488a0ee7a9621d6ee146444bd4e3f08eea0fb7cf0961e9e9"
+        "92fc9c4c373b065e940f068fd08c792eda54e1e081a2d228266b287faaeb54b2",
+        "e75d21c28c9f29e7c7d5a17834410d9f8a742951ca08448585142f4ca47da406"
       ]
     },
-    "signature" : "88bb8a3dbb3636a9e647dee0f7ab01c239366f30af9f2cc9b4d3e27bbecde54b",
+    "signature" : "83d2da47df9a1559103963601e2b19ade81622e68bf1634df6d474487646a380",
     "type" : "workspace"
   },
   {
@@ -201,119 +201,15 @@
               {
                 "fileType" : "sourcecode.swift",
                 "guid" : "PACKAGE:dopamine::MAINGROUP::REF_2::REF_0",
-                "name" : "App/DopamineApp.swift",
-                "path" : "App/DopamineApp.swift",
-                "sourceTree" : "<group>",
-                "type" : "file"
-              },
-              {
-                "fileType" : "sourcecode.swift",
-                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_2::REF_1",
-                "name" : "App/DopamineStore.swift",
-                "path" : "App/DopamineStore.swift",
-                "sourceTree" : "<group>",
-                "type" : "file"
-              },
-              {
-                "fileType" : "sourcecode.swift",
-                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_2::REF_2",
-                "name" : "Models/StickyNote.swift",
-                "path" : "Models/StickyNote.swift",
-                "sourceTree" : "<group>",
-                "type" : "file"
-              },
-              {
-                "fileType" : "sourcecode.swift",
-                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_2::REF_3",
-                "name" : "Services/AppleNotesSync.swift",
-                "path" : "Services/AppleNotesSync.swift",
-                "sourceTree" : "<group>",
-                "type" : "file"
-              },
-              {
-                "fileType" : "sourcecode.swift",
-                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_2::REF_4",
-                "name" : "Services/GlobalHotKeyManager.swift",
-                "path" : "Services/GlobalHotKeyManager.swift",
-                "sourceTree" : "<group>",
-                "type" : "file"
-              },
-              {
-                "fileType" : "sourcecode.swift",
-                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_2::REF_5",
-                "name" : "Services/RemindersSync.swift",
-                "path" : "Services/RemindersSync.swift",
-                "sourceTree" : "<group>",
-                "type" : "file"
-              },
-              {
-                "fileType" : "sourcecode.swift",
-                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_2::REF_6",
-                "name" : "Services/VaultStorage.swift",
-                "path" : "Services/VaultStorage.swift",
-                "sourceTree" : "<group>",
-                "type" : "file"
-              },
-              {
-                "fileType" : "sourcecode.swift",
-                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_2::REF_7",
-                "name" : "Services/VoiceDictationService.swift",
-                "path" : "Services/VoiceDictationService.swift",
-                "sourceTree" : "<group>",
-                "type" : "file"
-              },
-              {
-                "fileType" : "sourcecode.swift",
-                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_2::REF_8",
-                "name" : "Views/EdgeTabsView.swift",
-                "path" : "Views/EdgeTabsView.swift",
-                "sourceTree" : "<group>",
-                "type" : "file"
-              },
-              {
-                "fileType" : "sourcecode.swift",
-                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_2::REF_9",
-                "name" : "Views/RichTextEditor.swift",
-                "path" : "Views/RichTextEditor.swift",
-                "sourceTree" : "<group>",
-                "type" : "file"
-              },
-              {
-                "fileType" : "sourcecode.swift",
-                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_2::REF_10",
-                "name" : "Views/SearchWindowView.swift",
-                "path" : "Views/SearchWindowView.swift",
-                "sourceTree" : "<group>",
-                "type" : "file"
-              },
-              {
-                "fileType" : "sourcecode.swift",
-                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_2::REF_11",
-                "name" : "Views/StickyDrawerView.swift",
-                "path" : "Views/StickyDrawerView.swift",
-                "sourceTree" : "<group>",
-                "type" : "file"
-              },
-              {
-                "fileType" : "sourcecode.swift",
-                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_2::REF_12",
-                "name" : "Views/VisualEffectBlur.swift",
-                "path" : "Views/VisualEffectBlur.swift",
-                "sourceTree" : "<group>",
-                "type" : "file"
-              },
-              {
-                "fileType" : "sourcecode.swift",
-                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_2::REF_13",
-                "name" : "Windows/EdgePanelController.swift",
-                "path" : "Windows/EdgePanelController.swift",
+                "name" : "L10nTests.swift",
+                "path" : "L10nTests.swift",
                 "sourceTree" : "<group>",
                 "type" : "file"
               }
             ],
             "guid" : "PACKAGE:dopamine::MAINGROUP::REF_2",
-            "name" : "/Users/infinition/Downloads/Dopamine/Sources/Dopamine",
-            "path" : "/Users/infinition/Downloads/Dopamine/Sources/Dopamine",
+            "name" : "/Users/infinition/Downloads/Dopamine/Tests/DopamineTests",
+            "path" : "/Users/infinition/Downloads/Dopamine/Tests/DopamineTests",
             "sourceTree" : "<absolute>",
             "type" : "group"
           },
@@ -338,6 +234,14 @@
               {
                 "fileType" : "sourcecode.swift",
                 "guid" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_2",
+                "name" : "Localization/L10n.swift",
+                "path" : "Localization/L10n.swift",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              },
+              {
+                "fileType" : "sourcecode.swift",
+                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_3",
                 "name" : "Models/StickyNote.swift",
                 "path" : "Models/StickyNote.swift",
                 "sourceTree" : "<group>",
@@ -345,7 +249,7 @@
               },
               {
                 "fileType" : "sourcecode.swift",
-                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_3",
+                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_4",
                 "name" : "Services/AppleNotesSync.swift",
                 "path" : "Services/AppleNotesSync.swift",
                 "sourceTree" : "<group>",
@@ -353,7 +257,7 @@
               },
               {
                 "fileType" : "sourcecode.swift",
-                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_4",
+                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_5",
                 "name" : "Services/GlobalHotKeyManager.swift",
                 "path" : "Services/GlobalHotKeyManager.swift",
                 "sourceTree" : "<group>",
@@ -361,7 +265,7 @@
               },
               {
                 "fileType" : "sourcecode.swift",
-                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_5",
+                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_6",
                 "name" : "Services/RemindersSync.swift",
                 "path" : "Services/RemindersSync.swift",
                 "sourceTree" : "<group>",
@@ -369,7 +273,7 @@
               },
               {
                 "fileType" : "sourcecode.swift",
-                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_6",
+                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_7",
                 "name" : "Services/VaultStorage.swift",
                 "path" : "Services/VaultStorage.swift",
                 "sourceTree" : "<group>",
@@ -377,7 +281,7 @@
               },
               {
                 "fileType" : "sourcecode.swift",
-                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_7",
+                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_8",
                 "name" : "Services/VoiceDictationService.swift",
                 "path" : "Services/VoiceDictationService.swift",
                 "sourceTree" : "<group>",
@@ -385,7 +289,7 @@
               },
               {
                 "fileType" : "sourcecode.swift",
-                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_8",
+                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_9",
                 "name" : "Views/EdgeTabsView.swift",
                 "path" : "Views/EdgeTabsView.swift",
                 "sourceTree" : "<group>",
@@ -393,7 +297,7 @@
               },
               {
                 "fileType" : "sourcecode.swift",
-                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_9",
+                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_10",
                 "name" : "Views/RichTextEditor.swift",
                 "path" : "Views/RichTextEditor.swift",
                 "sourceTree" : "<group>",
@@ -401,7 +305,7 @@
               },
               {
                 "fileType" : "sourcecode.swift",
-                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_10",
+                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_11",
                 "name" : "Views/SearchWindowView.swift",
                 "path" : "Views/SearchWindowView.swift",
                 "sourceTree" : "<group>",
@@ -409,7 +313,7 @@
               },
               {
                 "fileType" : "sourcecode.swift",
-                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_11",
+                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_12",
                 "name" : "Views/StickyDrawerView.swift",
                 "path" : "Views/StickyDrawerView.swift",
                 "sourceTree" : "<group>",
@@ -417,7 +321,7 @@
               },
               {
                 "fileType" : "sourcecode.swift",
-                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_12",
+                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_13",
                 "name" : "Views/VisualEffectBlur.swift",
                 "path" : "Views/VisualEffectBlur.swift",
                 "sourceTree" : "<group>",
@@ -425,7 +329,7 @@
               },
               {
                 "fileType" : "sourcecode.swift",
-                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_13",
+                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_14",
                 "name" : "Windows/EdgePanelController.swift",
                 "path" : "Windows/EdgePanelController.swift",
                 "sourceTree" : "<group>",
@@ -433,6 +337,135 @@
               }
             ],
             "guid" : "PACKAGE:dopamine::MAINGROUP::REF_3",
+            "name" : "/Users/infinition/Downloads/Dopamine/Sources/Dopamine",
+            "path" : "/Users/infinition/Downloads/Dopamine/Sources/Dopamine",
+            "sourceTree" : "<absolute>",
+            "type" : "group"
+          },
+          {
+            "children" : [
+              {
+                "fileType" : "sourcecode.swift",
+                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_4::REF_0",
+                "name" : "App/DopamineApp.swift",
+                "path" : "App/DopamineApp.swift",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              },
+              {
+                "fileType" : "sourcecode.swift",
+                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_4::REF_1",
+                "name" : "App/DopamineStore.swift",
+                "path" : "App/DopamineStore.swift",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              },
+              {
+                "fileType" : "sourcecode.swift",
+                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_4::REF_2",
+                "name" : "Localization/L10n.swift",
+                "path" : "Localization/L10n.swift",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              },
+              {
+                "fileType" : "sourcecode.swift",
+                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_4::REF_3",
+                "name" : "Models/StickyNote.swift",
+                "path" : "Models/StickyNote.swift",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              },
+              {
+                "fileType" : "sourcecode.swift",
+                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_4::REF_4",
+                "name" : "Services/AppleNotesSync.swift",
+                "path" : "Services/AppleNotesSync.swift",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              },
+              {
+                "fileType" : "sourcecode.swift",
+                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_4::REF_5",
+                "name" : "Services/GlobalHotKeyManager.swift",
+                "path" : "Services/GlobalHotKeyManager.swift",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              },
+              {
+                "fileType" : "sourcecode.swift",
+                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_4::REF_6",
+                "name" : "Services/RemindersSync.swift",
+                "path" : "Services/RemindersSync.swift",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              },
+              {
+                "fileType" : "sourcecode.swift",
+                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_4::REF_7",
+                "name" : "Services/VaultStorage.swift",
+                "path" : "Services/VaultStorage.swift",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              },
+              {
+                "fileType" : "sourcecode.swift",
+                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_4::REF_8",
+                "name" : "Services/VoiceDictationService.swift",
+                "path" : "Services/VoiceDictationService.swift",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              },
+              {
+                "fileType" : "sourcecode.swift",
+                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_4::REF_9",
+                "name" : "Views/EdgeTabsView.swift",
+                "path" : "Views/EdgeTabsView.swift",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              },
+              {
+                "fileType" : "sourcecode.swift",
+                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_4::REF_10",
+                "name" : "Views/RichTextEditor.swift",
+                "path" : "Views/RichTextEditor.swift",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              },
+              {
+                "fileType" : "sourcecode.swift",
+                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_4::REF_11",
+                "name" : "Views/SearchWindowView.swift",
+                "path" : "Views/SearchWindowView.swift",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              },
+              {
+                "fileType" : "sourcecode.swift",
+                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_4::REF_12",
+                "name" : "Views/StickyDrawerView.swift",
+                "path" : "Views/StickyDrawerView.swift",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              },
+              {
+                "fileType" : "sourcecode.swift",
+                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_4::REF_13",
+                "name" : "Views/VisualEffectBlur.swift",
+                "path" : "Views/VisualEffectBlur.swift",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              },
+              {
+                "fileType" : "sourcecode.swift",
+                "guid" : "PACKAGE:dopamine::MAINGROUP::REF_4::REF_14",
+                "name" : "Windows/EdgePanelController.swift",
+                "path" : "Windows/EdgePanelController.swift",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              }
+            ],
+            "guid" : "PACKAGE:dopamine::MAINGROUP::REF_4",
             "name" : "/Users/infinition/Downloads/Dopamine/Sources/Dopamine",
             "path" : "/Users/infinition/Downloads/Dopamine/Sources/Dopamine",
             "sourceTree" : "<absolute>",
@@ -451,13 +484,365 @@
       "projectIsPackage" : "true",
       "projectName" : "Dopamine",
       "targets" : [
-        "5783c690b48b5812583ee9a593d630b0d459014db70fa8ca8525c36bdfb93825",
-        "b161bc51b3ccd85b6cd0f6dd5c86fbcbc5423b699569027b5df4cc9a5f3aba8c",
-        "63954f89624e2414a64db0726cfe4773cf16ebe864a48fd97f9b56eb27dbaa47"
+        "b6976cc9e4b10db81e0737b8564b6291330632f125c5bda340597ce3e6168ffc",
+        "6c339f1366529198e9e8f78188ac94e86d09928a166ab1353e9c4b4232debc1e",
+        "c88d1168bfd278f7cc3e61736b25421d64d86e6d0f4e3ed2268608683b2d46a2",
+        "8e0a17b268a968aa631ffd1d10c22688610362fbbfc261a43b06e22e6ec83469",
+        "3ca51ceed25651f6779f57a4565357156f587c10d2bac6c947b267060d88196b"
       ]
     },
-    "signature" : "2d3d81900ac6f12ff32ab6e32e98c47e68ce7c287b9c2a5b92cec00f7c03fbe2",
+    "signature" : "92fc9c4c373b065e940f068fd08c792eda54e1e081a2d228266b287faaeb54b2",
     "type" : "project"
+  },
+  {
+    "contents" : {
+      "approvedByUser" : "true",
+      "buildConfigurations" : [
+        {
+          "buildSettings" : {
+            "APPLE_TEST_BUNDLE_RPATH" : "$(APPLE_TEST_BUNDLE_RPATH_SHALLOW_BUNDLE_$(SHALLOW_BUNDLE:default=NO))",
+            "APPLE_TEST_BUNDLE_RPATH_SHALLOW_BUNDLE_NO" : "@loader_path/../../..",
+            "APPLE_TEST_BUNDLE_RPATH_SHALLOW_BUNDLE_YES" : "@loader_path/../..",
+            "BUILD_SERVER_PROTOCOL_TARGET_TAGS" : [
+              "$(inherited)",
+              "test"
+            ],
+            "DOCC_EXTRACT_PROJECT_HEADERS_DOCUMENTATION" : "YES",
+            "DRIVERKIT_DEPLOYMENT_TARGET" : "21.0",
+            "GENERATE_EMBED_IN_CODE_ACCESSORS" : "NO",
+            "GENERATE_INFOPLIST_FILE" : "YES",
+            "GENERATE_RESOURCE_ACCESSORS" : "YES",
+            "INDEX_ENABLE_DATA_STORE" : "YES",
+            "IPHONEOS_DEPLOYMENT_TARGET" : "17.0",
+            "IPHONEOS_DEPLOYMENT_TARGET[__platform_filter=ios-maccatalyst]" : "17.0",
+            "LD_RUNPATH_SEARCH_PATHS" : [
+              "$(RPATH_ORIGIN)/Frameworks",
+              "$(RPATH_ORIGIN)/../Frameworks",
+              "$(inherited)"
+            ],
+            "LD_RUNPATH_SEARCH_PATHS[__platform_filter=driverkit]" : [
+              "$(APPLE_TEST_BUNDLE_RPATH)",
+              "$(inherited)"
+            ],
+            "LD_RUNPATH_SEARCH_PATHS[__platform_filter=ios-maccatalyst]" : [
+              "$(APPLE_TEST_BUNDLE_RPATH)",
+              "$(inherited)"
+            ],
+            "LD_RUNPATH_SEARCH_PATHS[__platform_filter=ios;ios-simulator]" : [
+              "$(APPLE_TEST_BUNDLE_RPATH)",
+              "$(inherited)"
+            ],
+            "LD_RUNPATH_SEARCH_PATHS[__platform_filter=macos]" : [
+              "$(APPLE_TEST_BUNDLE_RPATH)",
+              "$(inherited)"
+            ],
+            "LD_RUNPATH_SEARCH_PATHS[__platform_filter=tvos;tvos-simulator]" : [
+              "$(APPLE_TEST_BUNDLE_RPATH)",
+              "$(inherited)"
+            ],
+            "LD_RUNPATH_SEARCH_PATHS[__platform_filter=watchos;watchos-simulator]" : [
+              "$(APPLE_TEST_BUNDLE_RPATH)",
+              "$(inherited)"
+            ],
+            "LD_RUNPATH_SEARCH_PATHS[__platform_filter=xros;xros-simulator]" : [
+              "$(APPLE_TEST_BUNDLE_RPATH)",
+              "$(inherited)"
+            ],
+            "MACOSX_DEPLOYMENT_TARGET" : "14.0",
+            "PACKAGE_RESOURCE_TARGET_KIND" : "regular",
+            "PRODUCT_BUNDLE_IDENTIFIER" : "dopamine.DopamineTests",
+            "PRODUCT_MODULE_NAME" : "DopamineTests",
+            "PRODUCT_NAME" : "$(TARGET_NAME)",
+            "SDKROOT" : "auto",
+            "SDK_VARIANT" : "auto",
+            "SKIP_INSTALL" : "NO",
+            "SWIFT_ACTIVE_COMPILATION_CONDITIONS" : [
+              "$(inherited)"
+            ],
+            "SWIFT_DISABLE_PARSE_AS_LIBRARY" : "NO",
+            "SWIFT_ENABLE_BARE_SLASH_REGEX" : "NO",
+            "SWIFT_LIBRARIES_ONLY" : "YES",
+            "SWIFT_PACKAGE_NAME" : "dopamine",
+            "SWIFT_VERSION" : "5",
+            "SYMBOL_GRAPH_EXTRACTOR_OUTPUT_DIR" : "$(TARGET_BUILD_DIR)/$(CURRENT_ARCH)/DopamineTests.symbolgraphs",
+            "TAPI_EXTRACT_API_OUTPUT_DIR" : "$(TARGET_BUILD_DIR)/$(CURRENT_ARCH)/DopamineTests.symbolgraphs",
+            "TARGET_NAME" : "DopamineTests",
+            "TARGET_TEMP_DIR_SUFFIX" : "-p",
+            "TVOS_DEPLOYMENT_TARGET" : "17.0",
+            "WATCHOS_DEPLOYMENT_TARGET" : "26.0",
+            "XROS_DEPLOYMENT_TARGET" : "1.0"
+          },
+          "guid" : "PACKAGE-PRODUCT:dopamine_DopamineTests.DopamineTests::BUILDCONFIG_0",
+          "impartedBuildProperties" : {
+            "buildSettings" : {
+
+            }
+          },
+          "name" : "Debug"
+        },
+        {
+          "buildSettings" : {
+            "APPLE_TEST_BUNDLE_RPATH" : "$(APPLE_TEST_BUNDLE_RPATH_SHALLOW_BUNDLE_$(SHALLOW_BUNDLE:default=NO))",
+            "APPLE_TEST_BUNDLE_RPATH_SHALLOW_BUNDLE_NO" : "@loader_path/../../..",
+            "APPLE_TEST_BUNDLE_RPATH_SHALLOW_BUNDLE_YES" : "@loader_path/../..",
+            "BUILD_SERVER_PROTOCOL_TARGET_TAGS" : [
+              "$(inherited)",
+              "test"
+            ],
+            "DOCC_EXTRACT_PROJECT_HEADERS_DOCUMENTATION" : "YES",
+            "DRIVERKIT_DEPLOYMENT_TARGET" : "21.0",
+            "GENERATE_EMBED_IN_CODE_ACCESSORS" : "NO",
+            "GENERATE_INFOPLIST_FILE" : "YES",
+            "GENERATE_RESOURCE_ACCESSORS" : "YES",
+            "INDEX_ENABLE_DATA_STORE" : "YES",
+            "IPHONEOS_DEPLOYMENT_TARGET" : "17.0",
+            "IPHONEOS_DEPLOYMENT_TARGET[__platform_filter=ios-maccatalyst]" : "17.0",
+            "LD_RUNPATH_SEARCH_PATHS" : [
+              "$(RPATH_ORIGIN)/Frameworks",
+              "$(RPATH_ORIGIN)/../Frameworks",
+              "$(inherited)"
+            ],
+            "LD_RUNPATH_SEARCH_PATHS[__platform_filter=driverkit]" : [
+              "$(APPLE_TEST_BUNDLE_RPATH)",
+              "$(inherited)"
+            ],
+            "LD_RUNPATH_SEARCH_PATHS[__platform_filter=ios-maccatalyst]" : [
+              "$(APPLE_TEST_BUNDLE_RPATH)",
+              "$(inherited)"
+            ],
+            "LD_RUNPATH_SEARCH_PATHS[__platform_filter=ios;ios-simulator]" : [
+              "$(APPLE_TEST_BUNDLE_RPATH)",
+              "$(inherited)"
+            ],
+            "LD_RUNPATH_SEARCH_PATHS[__platform_filter=macos]" : [
+              "$(APPLE_TEST_BUNDLE_RPATH)",
+              "$(inherited)"
+            ],
+            "LD_RUNPATH_SEARCH_PATHS[__platform_filter=tvos;tvos-simulator]" : [
+              "$(APPLE_TEST_BUNDLE_RPATH)",
+              "$(inherited)"
+            ],
+            "LD_RUNPATH_SEARCH_PATHS[__platform_filter=watchos;watchos-simulator]" : [
+              "$(APPLE_TEST_BUNDLE_RPATH)",
+              "$(inherited)"
+            ],
+            "LD_RUNPATH_SEARCH_PATHS[__platform_filter=xros;xros-simulator]" : [
+              "$(APPLE_TEST_BUNDLE_RPATH)",
+              "$(inherited)"
+            ],
+            "MACOSX_DEPLOYMENT_TARGET" : "14.0",
+            "PACKAGE_RESOURCE_TARGET_KIND" : "regular",
+            "PRODUCT_BUNDLE_IDENTIFIER" : "dopamine.DopamineTests",
+            "PRODUCT_MODULE_NAME" : "DopamineTests",
+            "PRODUCT_NAME" : "$(TARGET_NAME)",
+            "SDKROOT" : "auto",
+            "SDK_VARIANT" : "auto",
+            "SKIP_INSTALL" : "NO",
+            "SWIFT_ACTIVE_COMPILATION_CONDITIONS" : [
+              "$(inherited)"
+            ],
+            "SWIFT_DISABLE_PARSE_AS_LIBRARY" : "NO",
+            "SWIFT_ENABLE_BARE_SLASH_REGEX" : "NO",
+            "SWIFT_LIBRARIES_ONLY" : "YES",
+            "SWIFT_PACKAGE_NAME" : "dopamine",
+            "SWIFT_VERSION" : "5",
+            "SYMBOL_GRAPH_EXTRACTOR_OUTPUT_DIR" : "$(TARGET_BUILD_DIR)/$(CURRENT_ARCH)/DopamineTests.symbolgraphs",
+            "TAPI_EXTRACT_API_OUTPUT_DIR" : "$(TARGET_BUILD_DIR)/$(CURRENT_ARCH)/DopamineTests.symbolgraphs",
+            "TARGET_NAME" : "DopamineTests",
+            "TARGET_TEMP_DIR_SUFFIX" : "-p",
+            "TVOS_DEPLOYMENT_TARGET" : "17.0",
+            "WATCHOS_DEPLOYMENT_TARGET" : "26.0",
+            "XROS_DEPLOYMENT_TARGET" : "1.0"
+          },
+          "guid" : "PACKAGE-PRODUCT:dopamine_DopamineTests.DopamineTests::BUILDCONFIG_1",
+          "impartedBuildProperties" : {
+            "buildSettings" : {
+
+            }
+          },
+          "name" : "Release"
+        }
+      ],
+      "buildPhases" : [
+        {
+          "buildFiles" : [
+            {
+              "codeSignOnCopy" : "false",
+              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_2::REF_0",
+              "guid" : "PACKAGE-PRODUCT:dopamine_DopamineTests.DopamineTests::BUILDPHASE_0::0",
+              "platformFilters" : [
+
+              ],
+              "removeHeadersOnCopy" : "false"
+            }
+          ],
+          "guid" : "PACKAGE-PRODUCT:dopamine_DopamineTests.DopamineTests::BUILDPHASE_0",
+          "type" : "com.apple.buildphase.sources"
+        },
+        {
+          "buildFiles" : [
+            {
+              "guid" : "PACKAGE-PRODUCT:dopamine_DopamineTests.DopamineTests::BUILDPHASE_1::0",
+              "platformFilters" : [
+
+              ],
+              "targetReference" : "PACKAGE-TARGET:Dopamine--6650D4CD8BB5D6CB-testable"
+            }
+          ],
+          "guid" : "PACKAGE-PRODUCT:dopamine_DopamineTests.DopamineTests::BUILDPHASE_1",
+          "type" : "com.apple.buildphase.frameworks"
+        }
+      ],
+      "buildRules" : [
+
+      ],
+      "customTasks" : [
+
+      ],
+      "dependencies" : [
+        {
+          "guid" : "PACKAGE-PRODUCT:dopamine_Dopamine.Dopamine",
+          "platformFilters" : [
+
+          ]
+        },
+        {
+          "guid" : "PACKAGE-TARGET:Dopamine--6650D4CD8BB5D6CB-testable",
+          "platformFilters" : [
+
+          ]
+        }
+      ],
+      "guid" : "PACKAGE-PRODUCT:dopamine_DopamineTests.DopamineTests",
+      "name" : "DopamineTests-product",
+      "productReference" : {
+        "guid" : "PRODUCTREF-PACKAGE-PRODUCT:dopamine_DopamineTests.DopamineTests",
+        "name" : "$(EXECUTABLE_NAME)",
+        "type" : "file"
+      },
+      "productTypeIdentifier" : "com.apple.product-type.bundle.unit-test",
+      "type" : "standard"
+    },
+    "signature" : "b6976cc9e4b10db81e0737b8564b6291330632f125c5bda340597ce3e6168ffc",
+    "type" : "target"
+  },
+  {
+    "contents" : {
+      "approvedByUser" : "true",
+      "buildConfigurations" : [
+        {
+          "buildSettings" : {
+            "DRIVERKIT_DEPLOYMENT_TARGET" : "21.0",
+            "IPHONEOS_DEPLOYMENT_TARGET" : "17.0",
+            "IPHONEOS_DEPLOYMENT_TARGET[__platform_filter=ios-maccatalyst]" : "17.0",
+            "LD_RUNPATH_SEARCH_PATHS" : [
+              "$(inherited)",
+              "$(RPATH_ORIGIN)"
+            ],
+            "LINKER_DRIVER" : "swiftc",
+            "MACOSX_DEPLOYMENT_TARGET" : "14.0",
+            "PACKAGE_RESOURCE_TARGET_KIND" : "regular",
+            "PRODUCT_BUNDLE_IDENTIFIER" : "dopamine.DopamineTests-test-runner",
+            "PRODUCT_MODULE_NAME" : "DopamineTests_test_runner",
+            "PRODUCT_NAME" : "$(TARGET_NAME)",
+            "SDKROOT" : "auto",
+            "SDK_VARIANT" : "auto",
+            "SKIP_INSTALL" : "NO",
+            "SWIFT_VERSION" : "5.0",
+            "TARGET_NAME" : "DopamineTests-test-runner",
+            "TVOS_DEPLOYMENT_TARGET" : "17.0",
+            "WATCHOS_DEPLOYMENT_TARGET" : "26.0",
+            "XROS_DEPLOYMENT_TARGET" : "1.0"
+          },
+          "guid" : "PACKAGE-TARGET:DopamineTests_test_runner::BUILDCONFIG_0",
+          "impartedBuildProperties" : {
+            "buildSettings" : {
+
+            }
+          },
+          "name" : "Debug"
+        },
+        {
+          "buildSettings" : {
+            "DRIVERKIT_DEPLOYMENT_TARGET" : "21.0",
+            "IPHONEOS_DEPLOYMENT_TARGET" : "17.0",
+            "IPHONEOS_DEPLOYMENT_TARGET[__platform_filter=ios-maccatalyst]" : "17.0",
+            "LD_RUNPATH_SEARCH_PATHS" : [
+              "$(inherited)",
+              "$(RPATH_ORIGIN)"
+            ],
+            "LINKER_DRIVER" : "swiftc",
+            "MACOSX_DEPLOYMENT_TARGET" : "14.0",
+            "PACKAGE_RESOURCE_TARGET_KIND" : "regular",
+            "PRODUCT_BUNDLE_IDENTIFIER" : "dopamine.DopamineTests-test-runner",
+            "PRODUCT_MODULE_NAME" : "DopamineTests_test_runner",
+            "PRODUCT_NAME" : "$(TARGET_NAME)",
+            "SDKROOT" : "auto",
+            "SDK_VARIANT" : "auto",
+            "SKIP_INSTALL" : "NO",
+            "SWIFT_VERSION" : "5.0",
+            "TARGET_NAME" : "DopamineTests-test-runner",
+            "TVOS_DEPLOYMENT_TARGET" : "17.0",
+            "WATCHOS_DEPLOYMENT_TARGET" : "26.0",
+            "XROS_DEPLOYMENT_TARGET" : "1.0"
+          },
+          "guid" : "PACKAGE-TARGET:DopamineTests_test_runner::BUILDCONFIG_1",
+          "impartedBuildProperties" : {
+            "buildSettings" : {
+
+            }
+          },
+          "name" : "Release"
+        }
+      ],
+      "buildPhases" : [
+        {
+          "buildFiles" : [
+
+          ],
+          "guid" : "PACKAGE-TARGET:DopamineTests_test_runner::BUILDPHASE_0",
+          "type" : "com.apple.buildphase.sources"
+        },
+        {
+          "buildFiles" : [
+            {
+              "guid" : "PACKAGE-TARGET:DopamineTests_test_runner::BUILDPHASE_1::0",
+              "platformFilters" : [
+
+              ],
+              "targetReference" : "PACKAGE-PRODUCT:dopamine_DopamineTests.DopamineTests"
+            }
+          ],
+          "guid" : "PACKAGE-TARGET:DopamineTests_test_runner::BUILDPHASE_1",
+          "type" : "com.apple.buildphase.frameworks"
+        }
+      ],
+      "buildRules" : [
+
+      ],
+      "customTasks" : [
+
+      ],
+      "dependencies" : [
+        {
+          "guid" : "PACKAGE-PRODUCT:dopamine_DopamineTests.DopamineTests",
+          "platformFilters" : [
+
+          ]
+        }
+      ],
+      "guid" : "PACKAGE-TARGET:DopamineTests_test_runner",
+      "name" : "DopamineTests-test-runner",
+      "productReference" : {
+        "guid" : "PRODUCTREF-PACKAGE-TARGET:DopamineTests_test_runner",
+        "name" : "DopamineTests-test-runner",
+        "type" : "file"
+      },
+      "productTypeIdentifier" : "com.apple.product-type.tool.swiftpm-test-runner",
+      "type" : "standard"
+    },
+    "signature" : "6c339f1366529198e9e8f78188ac94e86d09928a166ab1353e9c4b4232debc1e",
+    "type" : "target"
   },
   {
     "contents" : {
@@ -597,7 +982,7 @@
           "buildFiles" : [
             {
               "codeSignOnCopy" : "false",
-              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_2::REF_0",
+              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_0",
               "guid" : "PACKAGE-PRODUCT:dopamine_Dopamine.Dopamine::BUILDPHASE_0::0",
               "platformFilters" : [
 
@@ -606,7 +991,7 @@
             },
             {
               "codeSignOnCopy" : "false",
-              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_2::REF_1",
+              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_1",
               "guid" : "PACKAGE-PRODUCT:dopamine_Dopamine.Dopamine::BUILDPHASE_0::1",
               "platformFilters" : [
 
@@ -615,7 +1000,7 @@
             },
             {
               "codeSignOnCopy" : "false",
-              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_2::REF_2",
+              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_2",
               "guid" : "PACKAGE-PRODUCT:dopamine_Dopamine.Dopamine::BUILDPHASE_0::2",
               "platformFilters" : [
 
@@ -624,7 +1009,7 @@
             },
             {
               "codeSignOnCopy" : "false",
-              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_2::REF_3",
+              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_3",
               "guid" : "PACKAGE-PRODUCT:dopamine_Dopamine.Dopamine::BUILDPHASE_0::3",
               "platformFilters" : [
 
@@ -633,7 +1018,7 @@
             },
             {
               "codeSignOnCopy" : "false",
-              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_2::REF_4",
+              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_4",
               "guid" : "PACKAGE-PRODUCT:dopamine_Dopamine.Dopamine::BUILDPHASE_0::4",
               "platformFilters" : [
 
@@ -642,7 +1027,7 @@
             },
             {
               "codeSignOnCopy" : "false",
-              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_2::REF_5",
+              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_5",
               "guid" : "PACKAGE-PRODUCT:dopamine_Dopamine.Dopamine::BUILDPHASE_0::5",
               "platformFilters" : [
 
@@ -651,7 +1036,7 @@
             },
             {
               "codeSignOnCopy" : "false",
-              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_2::REF_6",
+              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_6",
               "guid" : "PACKAGE-PRODUCT:dopamine_Dopamine.Dopamine::BUILDPHASE_0::6",
               "platformFilters" : [
 
@@ -660,7 +1045,7 @@
             },
             {
               "codeSignOnCopy" : "false",
-              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_2::REF_7",
+              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_7",
               "guid" : "PACKAGE-PRODUCT:dopamine_Dopamine.Dopamine::BUILDPHASE_0::7",
               "platformFilters" : [
 
@@ -669,7 +1054,7 @@
             },
             {
               "codeSignOnCopy" : "false",
-              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_2::REF_8",
+              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_8",
               "guid" : "PACKAGE-PRODUCT:dopamine_Dopamine.Dopamine::BUILDPHASE_0::8",
               "platformFilters" : [
 
@@ -678,7 +1063,7 @@
             },
             {
               "codeSignOnCopy" : "false",
-              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_2::REF_9",
+              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_9",
               "guid" : "PACKAGE-PRODUCT:dopamine_Dopamine.Dopamine::BUILDPHASE_0::9",
               "platformFilters" : [
 
@@ -687,7 +1072,7 @@
             },
             {
               "codeSignOnCopy" : "false",
-              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_2::REF_10",
+              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_10",
               "guid" : "PACKAGE-PRODUCT:dopamine_Dopamine.Dopamine::BUILDPHASE_0::10",
               "platformFilters" : [
 
@@ -696,7 +1081,7 @@
             },
             {
               "codeSignOnCopy" : "false",
-              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_2::REF_11",
+              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_11",
               "guid" : "PACKAGE-PRODUCT:dopamine_Dopamine.Dopamine::BUILDPHASE_0::11",
               "platformFilters" : [
 
@@ -705,7 +1090,7 @@
             },
             {
               "codeSignOnCopy" : "false",
-              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_2::REF_12",
+              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_12",
               "guid" : "PACKAGE-PRODUCT:dopamine_Dopamine.Dopamine::BUILDPHASE_0::12",
               "platformFilters" : [
 
@@ -714,8 +1099,17 @@
             },
             {
               "codeSignOnCopy" : "false",
-              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_2::REF_13",
+              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_13",
               "guid" : "PACKAGE-PRODUCT:dopamine_Dopamine.Dopamine::BUILDPHASE_0::13",
+              "platformFilters" : [
+
+              ],
+              "removeHeadersOnCopy" : "false"
+            },
+            {
+              "codeSignOnCopy" : "false",
+              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_14",
+              "guid" : "PACKAGE-PRODUCT:dopamine_Dopamine.Dopamine::BUILDPHASE_0::14",
               "platformFilters" : [
 
               ],
@@ -745,7 +1139,7 @@
       "productTypeIdentifier" : "com.apple.product-type.tool",
       "type" : "standard"
     },
-    "signature" : "5783c690b48b5812583ee9a593d630b0d459014db70fa8ca8525c36bdfb93825",
+    "signature" : "c88d1168bfd278f7cc3e61736b25421d64d86e6d0f4e3ed2268608683b2d46a2",
     "type" : "target"
   },
   {
@@ -951,7 +1345,7 @@
           "buildFiles" : [
             {
               "codeSignOnCopy" : "false",
-              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_0",
+              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_4::REF_0",
               "guid" : "PACKAGE-TARGET:Dopamine--6650D4CD8BB5D6CB-testable::BUILDPHASE_0::0",
               "platformFilters" : [
 
@@ -960,7 +1354,7 @@
             },
             {
               "codeSignOnCopy" : "false",
-              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_1",
+              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_4::REF_1",
               "guid" : "PACKAGE-TARGET:Dopamine--6650D4CD8BB5D6CB-testable::BUILDPHASE_0::1",
               "platformFilters" : [
 
@@ -969,7 +1363,7 @@
             },
             {
               "codeSignOnCopy" : "false",
-              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_2",
+              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_4::REF_2",
               "guid" : "PACKAGE-TARGET:Dopamine--6650D4CD8BB5D6CB-testable::BUILDPHASE_0::2",
               "platformFilters" : [
 
@@ -978,7 +1372,7 @@
             },
             {
               "codeSignOnCopy" : "false",
-              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_3",
+              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_4::REF_3",
               "guid" : "PACKAGE-TARGET:Dopamine--6650D4CD8BB5D6CB-testable::BUILDPHASE_0::3",
               "platformFilters" : [
 
@@ -987,7 +1381,7 @@
             },
             {
               "codeSignOnCopy" : "false",
-              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_4",
+              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_4::REF_4",
               "guid" : "PACKAGE-TARGET:Dopamine--6650D4CD8BB5D6CB-testable::BUILDPHASE_0::4",
               "platformFilters" : [
 
@@ -996,7 +1390,7 @@
             },
             {
               "codeSignOnCopy" : "false",
-              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_5",
+              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_4::REF_5",
               "guid" : "PACKAGE-TARGET:Dopamine--6650D4CD8BB5D6CB-testable::BUILDPHASE_0::5",
               "platformFilters" : [
 
@@ -1005,7 +1399,7 @@
             },
             {
               "codeSignOnCopy" : "false",
-              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_6",
+              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_4::REF_6",
               "guid" : "PACKAGE-TARGET:Dopamine--6650D4CD8BB5D6CB-testable::BUILDPHASE_0::6",
               "platformFilters" : [
 
@@ -1014,7 +1408,7 @@
             },
             {
               "codeSignOnCopy" : "false",
-              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_7",
+              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_4::REF_7",
               "guid" : "PACKAGE-TARGET:Dopamine--6650D4CD8BB5D6CB-testable::BUILDPHASE_0::7",
               "platformFilters" : [
 
@@ -1023,7 +1417,7 @@
             },
             {
               "codeSignOnCopy" : "false",
-              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_8",
+              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_4::REF_8",
               "guid" : "PACKAGE-TARGET:Dopamine--6650D4CD8BB5D6CB-testable::BUILDPHASE_0::8",
               "platformFilters" : [
 
@@ -1032,7 +1426,7 @@
             },
             {
               "codeSignOnCopy" : "false",
-              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_9",
+              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_4::REF_9",
               "guid" : "PACKAGE-TARGET:Dopamine--6650D4CD8BB5D6CB-testable::BUILDPHASE_0::9",
               "platformFilters" : [
 
@@ -1041,7 +1435,7 @@
             },
             {
               "codeSignOnCopy" : "false",
-              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_10",
+              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_4::REF_10",
               "guid" : "PACKAGE-TARGET:Dopamine--6650D4CD8BB5D6CB-testable::BUILDPHASE_0::10",
               "platformFilters" : [
 
@@ -1050,7 +1444,7 @@
             },
             {
               "codeSignOnCopy" : "false",
-              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_11",
+              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_4::REF_11",
               "guid" : "PACKAGE-TARGET:Dopamine--6650D4CD8BB5D6CB-testable::BUILDPHASE_0::11",
               "platformFilters" : [
 
@@ -1059,7 +1453,7 @@
             },
             {
               "codeSignOnCopy" : "false",
-              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_12",
+              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_4::REF_12",
               "guid" : "PACKAGE-TARGET:Dopamine--6650D4CD8BB5D6CB-testable::BUILDPHASE_0::12",
               "platformFilters" : [
 
@@ -1068,8 +1462,17 @@
             },
             {
               "codeSignOnCopy" : "false",
-              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_3::REF_13",
+              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_4::REF_13",
               "guid" : "PACKAGE-TARGET:Dopamine--6650D4CD8BB5D6CB-testable::BUILDPHASE_0::13",
+              "platformFilters" : [
+
+              ],
+              "removeHeadersOnCopy" : "false"
+            },
+            {
+              "codeSignOnCopy" : "false",
+              "fileReference" : "PACKAGE:dopamine::MAINGROUP::REF_4::REF_14",
+              "guid" : "PACKAGE-TARGET:Dopamine--6650D4CD8BB5D6CB-testable::BUILDPHASE_0::14",
               "platformFilters" : [
 
               ],
@@ -1099,7 +1502,7 @@
       "productTypeIdentifier" : "org.swift.product-type.common.object",
       "type" : "standard"
     },
-    "signature" : "b161bc51b3ccd85b6cd0f6dd5c86fbcbc5423b699569027b5df4cc9a5f3aba8c",
+    "signature" : "8e0a17b268a968aa631ffd1d10c22688610362fbbfc261a43b06e22e6ec83469",
     "type" : "target"
   },
   {
@@ -1140,13 +1543,24 @@
 
       ],
       "dependencies" : [
+        {
+          "guid" : "PACKAGE-PRODUCT:dopamine_DopamineTests.DopamineTests",
+          "platformFilters" : [
 
+          ]
+        },
+        {
+          "guid" : "PACKAGE-TARGET:DopamineTests_test_runner",
+          "platformFilters" : [
+
+          ]
+        }
       ],
       "guid" : "PACKAGE-PRODUCT:dopamine-DopaminePackageTests.DopaminePackageTests",
       "name" : "DopaminePackageTests-product",
       "type" : "aggregate"
     },
-    "signature" : "63954f89624e2414a64db0726cfe4773cf16ebe864a48fd97f9b56eb27dbaa47",
+    "signature" : "3ca51ceed25651f6779f57a4565357156f587c10d2bac6c947b267060d88196b",
     "type" : "target"
   },
   {
@@ -1207,11 +1621,11 @@
       "projectIsPackage" : "true",
       "projectName" : "Aggregate",
       "targets" : [
-        "b394d296f69d1568b867d110bed51fcaae0fb69ed76bef87220d0ee317235d6e",
+        "69798906a6fa2f310f482797891b30006df3004ebfc9d12013731b264f67283c",
         "01a6b3ff597dae35b2c56fe382b5649689d44181773798c1168c583435345817"
       ]
     },
-    "signature" : "d6a1fdd986ca94db488a0ee7a9621d6ee146444bd4e3f08eea0fb7cf0961e9e9",
+    "signature" : "e75d21c28c9f29e7c7d5a17834410d9f8a742951ca08448585142f4ca47da406",
     "type" : "project"
   },
   {
@@ -1253,6 +1667,18 @@
       ],
       "dependencies" : [
         {
+          "guid" : "PACKAGE-PRODUCT:dopamine_DopamineTests.DopamineTests",
+          "platformFilters" : [
+
+          ]
+        },
+        {
+          "guid" : "PACKAGE-TARGET:DopamineTests_test_runner",
+          "platformFilters" : [
+
+          ]
+        },
+        {
           "guid" : "PACKAGE-PRODUCT:dopamine_Dopamine.Dopamine",
           "platformFilters" : [
 
@@ -1263,7 +1689,7 @@
       "name" : "AllIncludingTests",
       "type" : "aggregate"
     },
-    "signature" : "b394d296f69d1568b867d110bed51fcaae0fb69ed76bef87220d0ee317235d6e",
+    "signature" : "69798906a6fa2f310f482797891b30006df3004ebfc9d12013731b264f67283c",
     "type" : "target"
   },
   {

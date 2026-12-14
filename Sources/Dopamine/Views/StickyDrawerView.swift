@@ -47,9 +47,10 @@ struct StickyDrawerView: View {
                         }
                     }
                     .padding(10)
+                    .preferredColorScheme(.dark)
                 }
 
-                TextField("Titre", text: bindingNote.title)
+                TextField(tr("note.title_placeholder"), text: bindingNote.title)
                     .textFieldStyle(.plain)
                     .font(.system(size: 13.5, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.95))
@@ -66,7 +67,7 @@ struct StickyDrawerView: View {
                         .foregroundStyle(current.isPinned ? current.accent.color : .white.opacity(0.55))
                 }
                 .buttonStyle(.plain)
-                .help("Epingler la note")
+                .help(tr("note.pin_help"))
 
                 Button(action: onOpenSearch) {
                     Image(systemName: "gearshape")
@@ -74,7 +75,7 @@ struct StickyDrawerView: View {
                         .foregroundStyle(.white.opacity(0.55))
                 }
                 .buttonStyle(.plain)
-                .help("Recherche et reglages")
+                .help(tr("note.search_settings_help"))
             }
             .padding(.horizontal, 14)
             .padding(.top, 12)
@@ -85,14 +86,14 @@ struct StickyDrawerView: View {
                 Button {
                     showReminderPicker.toggle()
                 } label: {
-                    Label("Add task", systemImage: "checkmark.square")
+                    Label(tr("note.add_task"), systemImage: "checkmark.square")
                         .font(.system(size: 11.5, weight: .medium))
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(.white.opacity(0.75))
 
                 if current.tasks.contains(where: { $0.isCompleted }) {
-                    Button("Clear done") {
+                    Button(tr("note.clear_done")) {
                         store.clearCompletedTasks(in: current.id)
                     }
                     .buttonStyle(.plain)
@@ -102,7 +103,7 @@ struct StickyDrawerView: View {
 
                 Spacer()
 
-                Text("Cmd+B / I / U")
+                Text(tr("note.format_hint"))
                     .font(.system(size: 10))
                     .foregroundStyle(.white.opacity(0.32))
             }
@@ -112,20 +113,36 @@ struct StickyDrawerView: View {
             Divider().overlay(Color.white.opacity(0.08))
 
             // Bandeau conflit Apple Notes
-            if current.conflict != nil {
-                HStack(spacing: 6) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
-                    Text("Conflit Notes")
-                        .font(.system(size: 11, weight: .semibold))
-                    Spacer()
-                    Button("Mac") { store.resolveConflict(noteID: current.id, strategy: .keepMac) }
-                    Button("Notes") { store.resolveConflict(noteID: current.id, strategy: .keepAppleNotes) }
-                    Button("Les 2") { store.resolveConflict(noteID: current.id, strategy: .keepBoth) }
+            if let conflict = current.conflict {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.orange)
+                        Text(tr("note.conflict.title"))
+                            .font(.system(size: 11, weight: .semibold))
+                        Spacer()
+                    }
+                    Text(conflict.remoteBody)
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(.white.opacity(0.62))
+                        .lineLimit(2)
+                    HStack(spacing: 8) {
+                        Button(tr("note.conflict.keep_mac")) {
+                            store.resolveConflict(noteID: current.id, strategy: .keepMac)
+                        }
+                        Button(tr("note.conflict.keep_apple")) {
+                            store.resolveConflict(noteID: current.id, strategy: .keepAppleNotes)
+                        }
+                        Button(tr("note.conflict.keep_both")) {
+                            store.resolveConflict(noteID: current.id, strategy: .keepBoth)
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.mini)
+                    .font(.system(size: 10.5))
                 }
-                .font(.system(size: 10.5))
                 .padding(.horizontal, 12)
-                .padding(.vertical, 6)
+                .padding(.vertical, 8)
                 .background(Color.orange.opacity(0.16))
             }
 
@@ -133,16 +150,16 @@ struct StickyDrawerView: View {
             if showReminderPicker {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        TextField("Nouvelle tache...", text: $newTaskTitle)
+                        TextField(tr("note.new_task_placeholder"), text: $newTaskTitle)
                             .textFieldStyle(.plain)
                             .font(.system(size: 12.5))
                             .onSubmit { commitNewTask(to: current.id) }
-                        Button("OK") { commitNewTask(to: current.id) }
+                        Button(tr("note.ok")) { commitNewTask(to: current.id) }
                             .buttonStyle(.borderedProminent)
                             .controlSize(.mini)
                     }
                     HStack {
-                        Toggle("Rappel", isOn: $includeDueDate)
+                        Toggle(tr("note.reminder"), isOn: $includeDueDate)
                             .toggleStyle(.checkbox)
                             .font(.system(size: 11))
                         if includeDueDate {
@@ -182,16 +199,25 @@ struct StickyDrawerView: View {
                                         .strikethrough(task.isCompleted)
                                         .foregroundStyle(task.isCompleted ? .white.opacity(0.4) : .white.opacity(0.92))
                                     if let due = task.dueDate {
-                                        Text(due.formatted(date: .abbreviated, time: .shortened))
+                                        Text(trDate(due))
                                             .font(.system(size: 10.5))
                                             .foregroundStyle(task.isDue ? current.accent.color : .white.opacity(0.45))
                                     }
                                 }
                                 Spacer()
+                                Button {
+                                    store.deleteTask(task, in: current.id)
+                                } label: {
+                                    Image(systemName: "xmark")
+                                        .font(.system(size: 9, weight: .semibold))
+                                        .foregroundStyle(.white.opacity(0.28))
+                                }
+                                .buttonStyle(.plain)
+                                .help(tr("note.task_delete"))
                             }
                             .listRowBackground(Color.clear)
                             .listRowSeparator(.hidden)
-                            .listRowInsets(EdgeInsets(top: 3, leading: 14, bottom: 3, trailing: 14))
+                            .listRowInsets(EdgeInsets(top: 3, leading: 14, bottom: 3, trailing: 12))
                         }
                         .onMove { source, destination in
                             store.moveTasks(in: current.id, from: source, to: destination)
@@ -207,11 +233,14 @@ struct StickyDrawerView: View {
                 RichTextEditor(
                     plainText: bindingNote.body,
                     rtfData: bindingNote.rtfData,
-                    fontSize: store.settings.fontSize
+                    fontSize: store.settings.fontSize,
+                    noteID: current.id
                 )
+                .frame(maxWidth: .infinity, minHeight: 90, maxHeight: .infinity)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
             Divider().overlay(Color.white.opacity(0.08))
 
@@ -220,7 +249,7 @@ struct StickyDrawerView: View {
                 Button {
                     store.archiveNote(current.id)
                 } label: {
-                    Label("Archive", systemImage: "archivebox")
+                    Label(tr("note.archive"), systemImage: "archivebox")
                         .font(.system(size: 11))
                 }
                 .buttonStyle(.plain)
@@ -229,7 +258,7 @@ struct StickyDrawerView: View {
                 Button {
                     store.deleteNote(current.id)
                 } label: {
-                    Label("Delete", systemImage: "trash")
+                    Label(tr("note.delete"), systemImage: "trash")
                         .font(.system(size: 11))
                 }
                 .buttonStyle(.plain)
@@ -240,10 +269,7 @@ struct StickyDrawerView: View {
 
                 Button {
                     store.voice.toggle { transcript in
-                        var updated = current
-                        updated.body += (updated.body.isEmpty ? "" : "\n") + transcript
-                        updated.rtfData = nil
-                        store.updateNote(updated)
+                        store.appendTranscript(transcript, to: current.id)
                     }
                 } label: {
                     Image(systemName: store.voice.isRecording ? "waveform.circle.fill" : "mic.circle.fill")
@@ -251,12 +277,13 @@ struct StickyDrawerView: View {
                         .foregroundStyle(store.voice.isRecording ? .red : current.accent.color)
                 }
                 .buttonStyle(.plain)
-                .help("Dictee locale sur Mac (Ctrl+Option+Espace)")
+                .help(tr("note.dictation_help", tr("shortcut.dictation")))
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 9)
         }
         .frame(width: 344)
+        .frame(maxHeight: .infinity)
         .background(
             ZStack {
                 VisualEffectBlur(material: .hudWindow, blendingMode: .behindWindow)
