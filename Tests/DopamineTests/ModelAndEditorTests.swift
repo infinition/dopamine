@@ -143,6 +143,25 @@ final class ModelAndEditorTests: XCTestCase {
         XCTAssertEqual(textView.selectedRange().location, 0)
     }
 
+    func testLegacyMaterializedListMarkerIsNotDuplicated() {
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.textLists = [NSTextList(markerFormat: .decimal, options: 0)]
+        let source = NSAttributedString(
+            string: "\t1\tOne\n\t2\tTwo",
+            attributes: [.font: NSFont.systemFont(ofSize: 13), .paragraphStyle: paragraph]
+        )
+        let migrated = RichListSupport.normalizeLegacyLists(source)
+        XCTAssertEqual(migrated.string, "1.\tOne\n2.\tTwo")
+
+        let bullets = NSMutableParagraphStyle()
+        bullets.textLists = [NSTextList(markerFormat: .disc, options: 0)]
+        let bulletSource = NSAttributedString(
+            string: "\t\u{2022}\tFirst\nSecond",
+            attributes: [.font: NSFont.systemFont(ofSize: 13), .paragraphStyle: bullets]
+        )
+        XCTAssertEqual(RichListSupport.normalizeLegacyLists(bulletSource).string, "\u{2022}\tFirst\n\u{2022}\tSecond")
+    }
+
     func testLegacyRTFListMigratesToVisibleMarkers() throws {
         let paragraph = NSMutableParagraphStyle()
         paragraph.textLists = [NSTextList(markerFormat: .decimal, options: 0)]

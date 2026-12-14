@@ -140,6 +140,38 @@ enum RichListSupport {
         return attributes
     }
 
+    /// Longueur d'un marqueur de liste deja materialise dans le texte, avec tabulation initiale possible.
+    static func legacyPrefixLength(in string: NSString, paragraphStart: Int, contentsEnd: Int) -> Int {
+        var cursor = paragraphStart
+        while cursor < contentsEnd && string.character(at: cursor) == 0x09 {
+            cursor += 1
+        }
+        guard cursor < contentsEnd else { return 0 }
+        if string.character(at: cursor) == 0x2022 {
+            cursor += 1
+        } else {
+            let digitsStart = cursor
+            while cursor < contentsEnd {
+                let character = string.character(at: cursor)
+                if character >= 48 && character <= 57 {
+                    cursor += 1
+                } else {
+                    break
+                }
+            }
+            guard cursor > digitsStart else { return 0 }
+            if cursor < contentsEnd {
+                let suffix = string.character(at: cursor)
+                if suffix == 46 || suffix == 41 {
+                    cursor += 1
+                }
+            }
+        }
+        guard cursor < contentsEnd, string.character(at: cursor) == 0x09 else { return 0 }
+        cursor += 1
+        return cursor - paragraphStart
+    }
+
     /// Convertit les anciens paragraphes NSTextList en listes visibles avec marqueurs.
     static func normalizeLegacyLists(_ attributed: NSAttributedString) -> NSAttributedString {
         let mutable = NSMutableAttributedString(attributedString: attributed)
@@ -165,7 +197,7 @@ enum RichListSupport {
             position = end
         }
 
-        var edits: [(paragraphIndex: Int, insertMarker: String?, style: RichListStyle)] = []
+        var edits: [(paragraphIndex: Int, insertMarker: String?, stripLength: Int, style: RichListStyle)] = []
         var numberedCounter = 0
         var previousLegacy: RichListStyle? = nil
         for (index, paragraph) in paragraphs.enumerated() {
@@ -179,12 +211,17 @@ enum RichListSupport {
 
             guard let legacy else { continue }
             if paragraph.marker != nil {
-                edits.append((index, nil, legacy))
+                edits.append((index, nil, 0, legacy))
             } else {
                 let markerText = legacy == .numbered
                     ? markerString(for: .numbered, number: max(1, numberedCounter))
                     : bulletMarker
-                edits.append((index, markerText, legacy))
+                let stripLength = legacyPrefixLength(
+                    in: string,
+                    paragraphStart: paragraph.range.location,
+                    contentsEnd: paragraph.contentsEnd
+                )
+                edits.append((index, markerText, stripLength, legacy))
             }
         }
 
@@ -196,6 +233,9 @@ enum RichListSupport {
                 ? mutable.attributes(at: location, effectiveRange: nil)
                 : [:]
             let markerAttributes = textAttributes(from: existingAttributed, fallback: fallbackAttributes)
+            if edit.stripLength > 0 {
+                mutable.deleteCharacters(in: NSRange(location: location, length: edit.stripLength))
+            }
             var insertedLength = 0
             if let insertMarker = edit.insertMarker {
                 let attributedMarker = NSAttributedString(string: insertMarker, attributes: markerAttributes)
@@ -203,7 +243,10 @@ enum RichListSupport {
                 insertedLength = attributedMarker.length
             }
             let newStyle = visibleParagraphStyle(from: paragraph.style, listStyle: edit.style)
-            let applyRange = NSRange(location: location, length: paragraph.range.length + insertedLength)
+            let applyRange = NSRange(
+                location: location,
+                length: paragraph.range.length - edit.stripLength + insertedLength
+            )
             if applyRange.length > 0 {
                 mutable.addAttribute(.paragraphStyle, value: newStyle, range: applyRange)
             }
