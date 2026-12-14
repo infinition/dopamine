@@ -136,7 +136,10 @@ struct SearchWindowView: View {
             }
 
             Toggle(tr("settings.general.hover"), isOn: $store.settings.hoverToOpen)
-                .onChange(of: store.settings.hoverToOpen) { _, _ in store.persist() }
+                .onChange(of: store.settings.hoverToOpen) { _, newValue in
+                    store.persist()
+                    if !newValue { store.cancelTabPull() }
+                }
 
             Slider(value: $store.settings.fontSize, in: 11...18, step: 0.5) {
                 Text(tr("settings.general.font_size", trDecimal(store.settings.fontSize)))

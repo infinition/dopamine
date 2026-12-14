@@ -14,6 +14,9 @@ final class DopamineStore {
     var activeNoteID: UUID? = nil
     var isRailHovered: Bool = false
     var isDrawerOpen: Bool = false
+    var hoveredTabID: UUID? = nil
+    var pullingNoteID: UUID? = nil
+    var pullProgress: Double = 0
     var dueEvaluationTick: Int = 0
 
     let voice = VoiceDictationService()
@@ -25,6 +28,11 @@ final class DopamineStore {
     private var notesSyncTask: Task<Void, Never>?
     private var nextDueTimer: Timer?
     private var isSystemAsleep: Bool = false
+    private var pullDelayTask: Task<Void, Never>?
+    private var pullTimer: Timer?
+    private var pullStartTime: Date?
+    private let pullDelaySeconds: TimeInterval = 0.18
+    private let pullDuration: TimeInterval = 1.15
 
     var activeNotes: [StickyNote] { notes.filter { !$0.isArchived } }
     var archivedNotes: [StickyNote] { notes.filter { $0.isArchived } }
@@ -40,6 +48,7 @@ final class DopamineStore {
     }
 
     init() {
+        let hadVault = vault.hasExistingVault
         let loaded = vault.load()
         if let loaded {
             self.notes = loaded.notes
@@ -47,7 +56,7 @@ final class DopamineStore {
         }
         L10n.shared.setLanguage(settings.language)
 
-        if loaded == nil {
+        if loaded == nil && !hadVault {
             self.notes = [
                 StickyNote(
                     title: tr("seed.quick.title"),
@@ -86,6 +95,7 @@ final class DopamineStore {
 
     func toggleDrawer() {
         if isDrawerOpen {
+            resetPullState(animated: false)
             withAnimation(.spring(response: 0.26, dampingFraction: 0.88)) {
                 isDrawerOpen = false
             }
@@ -96,6 +106,85 @@ final class DopamineStore {
             } else {
                 createNote()
             }
+        }
+    }
+
+    // MARK: - Progressive tab pull
+
+    func tabHoverBegan(_ id: UUID) {
+        guard !isDrawerOpen, settings.hoverToOpen else { return }
+        if hoveredTabID == id, pullingNoteID == id || pullDelayTask != nil { return }
+        resetPullState(animated: true)
+        hoveredTabID = id
+        let delay = UInt64(pullDelaySeconds * 1_000_000_000)
+        let task = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: delay)
+            guard !Task.isCancelled, let self else { return }
+            guard self.hoveredTabID == id, !self.isDrawerOpen, self.settings.hoverToOpen else { return }
+            self.pullDelayTask = nil
+            self.startPull(id)
+        }
+        pullDelayTask = task
+    }
+
+    func tabHoverEnded(_ id: UUID) {
+        if hoveredTabID == id {
+            resetPullState(animated: true)
+        }
+    }
+
+    func cancelTabPull() {
+        resetPullState(animated: true)
+    }
+
+    private func resetPullState(animated: Bool) {
+        pullDelayTask?.cancel()
+        pullDelayTask = nil
+        pullTimer?.invalidate()
+        pullTimer = nil
+        pullStartTime = nil
+        hoveredTabID = nil
+        pullingNoteID = nil
+        if pullProgress > 0 {
+            if animated {
+                withAnimation(.spring(response: 0.24, dampingFraction: 0.86)) {
+                    pullProgress = 0
+                }
+            } else {
+                pullProgress = 0
+            }
+        }
+    }
+
+    private func startPull(_ id: UUID) {
+        pullTimer?.invalidate()
+        pullingNoteID = id
+        pullProgress = 0
+        pullStartTime = Date()
+        let timer = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
+            self?.advancePull(id)
+        }
+        timer.tolerance = 0.008
+        RunLoop.main.add(timer, forMode: .common)
+        pullTimer = timer
+    }
+
+    private func advancePull(_ id: UUID) {
+        guard pullingNoteID == id, hoveredTabID == id, !isDrawerOpen else {
+            resetPullState(animated: true)
+            return
+        }
+        guard let start = pullStartTime else { return }
+        let progress = min(1.0, Date().timeIntervalSince(start) / pullDuration)
+        pullProgress = progress
+        if progress >= 1.0 {
+            pullTimer?.invalidate()
+            pullTimer = nil
+            pullStartTime = nil
+            pullingNoteID = nil
+            pullProgress = 0
+            hoveredTabID = nil
+            openNote(id)
         }
     }
 
@@ -131,6 +220,7 @@ final class DopamineStore {
     }
 
     func openNote(_ id: UUID) {
+        resetPullState(animated: false)
         activeNoteID = id
         withAnimation(.spring(response: 0.28, dampingFraction: 0.84)) {
             isDrawerOpen = true
@@ -144,12 +234,14 @@ final class DopamineStore {
 
     func closeDrawerIfUnpinned() {
         if let selected = selectedNote, selected.isPinned { return }
+        resetPullState(animated: false)
         withAnimation(.spring(response: 0.25, dampingFraction: 0.88)) {
             isDrawerOpen = false
         }
     }
 
     func closeDrawer() {
+        resetPullState(animated: false)
         withAnimation(.spring(response: 0.25, dampingFraction: 0.88)) {
             isDrawerOpen = false
         }

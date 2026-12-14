@@ -49,6 +49,7 @@
 
   "rail.drag_help": "Glisser pour déplacer le rail sur un autre bord de l'écran",
   "rail.new_note": "Nouvelle note",
+  "rail.pull_help": "Maintiens sur une languette pour tirer la note",
 
   "sidebar.search": "Rechercher des notes",
   "sidebar.archived": "Archivées",
@@ -61,7 +62,7 @@
   "search.empty_selection": "Sélectionne une note",
 
   "settings.general.edge": "Bord de l'écran",
-  "settings.general.hover": "Ouvrir la note au survol d'un onglet",
+  "settings.general.hover": "Révéler la note en insistant sur une languette",
   "settings.general.font_size": "Taille du texte (%@ pt)",
   "settings.general.language": "Langue",
   "settings.general.language.system": "Système",

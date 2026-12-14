@@ -22,6 +22,7 @@ Dopamine is a menu bar application built with SwiftUI and AppKit. Notes live in 
 ### Features
 
 - Edge rail on the left, right, top, or bottom of the screen, draggable to another edge. The panel is non-activating and follows the active Space.
+- Tabs attached to the screen edge show one color per note at rest. Hovering the rail reveals their labels, and holding on a tab pulls it open progressively before the note appears. Clicking a tab opens the note directly.
 - Multiple notes with rich text (bold, italic, underline, clickable links), tasks with due dates, archive, and search.
 - Optional sync with Apple Notes (dedicated `Dopamine` folder) using SHA-256 change detection and conflict resolution (Mac, Notes, or both).
 - Optional sync with Apple Reminders (dedicated `Dopamine` list), event-driven through `EKEventStoreChanged` with a single timer set to the next due date.
@@ -41,6 +42,7 @@ Dopamine is a menu bar application built with SwiftUI and AppKit. Notes live in 
 | New note | `Option + N` |
 | Bold / italic / underline | `Cmd + B` / `I` / `U` |
 | Move the rail | Drag the handle on the rail |
+| Reveal tabs and pull a note | Hover the rail, then hold on a tab |
 
 Global shortcuts use Carbon hot keys and do not require Accessibility permission.
 
@@ -127,6 +129,7 @@ Dopamine est une application de barre des menus construite avec SwiftUI et AppKi
 ### Fonctionnalités
 
 - Rail sur le bord gauche, droit, haut ou bas de l'écran, déplaçable vers un autre bord. Le panneau est non activant et suit le Space actif.
+- Des languettes accrochées au bord de l'écran affichent une couleur par note au repos. Survoler le rail révèle leurs libellés, et maintenir sur une languette la tire progressivement avant d'afficher la note. Cliquer sur une languette ouvre la note directement.
 - Plusieurs notes avec texte riche (gras, italique, souligné, liens cliquables), tâches avec échéances, archive et recherche.
 - Synchronisation optionnelle avec Apple Notes (dossier dédié `Dopamine`) avec détection des changements par SHA-256 et résolution des conflits (Mac, Notes ou les deux).
 - Synchronisation optionnelle avec Apple Rappels (liste dédiée `Dopamine`), événementielle via `EKEventStoreChanged` avec un seul timer réglé sur la prochaine échéance.
@@ -146,6 +149,7 @@ Dopamine est une application de barre des menus construite avec SwiftUI et AppKi
 | Nouvelle note | `Option + N` |
 | Gras / italique / souligné | `Cmd + B` / `I` / `U` |
 | Déplacer le rail | Glisser la poignée du rail |
+| Afficher les languettes et tirer une note | Survoler le rail, puis maintenir sur une languette |
 
 Les raccourcis globaux utilisent les hot keys Carbon et ne demandent pas la permission Accessibilité.
 
