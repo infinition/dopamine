@@ -15,6 +15,8 @@ enum ScreenEdge: String, Codable, CaseIterable, Identifiable {
     }
 
     var isVertical: Bool { self == .left || self == .right }
+
+    static let sideEdges: [ScreenEdge] = [.left, .right]
 }
 
 enum NoteAccent: String, Codable, CaseIterable, Identifiable {
@@ -33,12 +35,94 @@ enum NoteAccent: String, Codable, CaseIterable, Identifiable {
     }
 }
 
+enum TaskPriority: String, Codable, CaseIterable, Identifiable {
+    case none, low, medium, high
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .none: return tr("task.priority.none")
+        case .low: return tr("task.priority.low")
+        case .medium: return tr("task.priority.medium")
+        case .high: return tr("task.priority.high")
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .none: return .white.opacity(0.45)
+        case .low: return Color(red: 0.42, green: 0.66, blue: 0.98)
+        case .medium: return Color(red: 0.96, green: 0.67, blue: 0.22)
+        case .high: return Color(red: 0.94, green: 0.42, blue: 0.36)
+        }
+    }
+
+    var eventKitValue: Int {
+        switch self {
+        case .none: return 0
+        case .low: return 9
+        case .medium: return 5
+        case .high: return 1
+        }
+    }
+
+    init(eventKitPriority: Int) {
+        switch eventKitPriority {
+        case 1...4: self = .high
+        case 5: self = .medium
+        case 6...9: self = .low
+        default: self = .none
+        }
+    }
+}
+
 struct TaskItem: Identifiable, Codable, Equatable {
     var id: UUID = UUID()
     var title: String
     var isCompleted: Bool = false
     var dueDate: Date? = nil
     var ekIdentifier: String? = nil
+    var priority: TaskPriority = .none
+
+    enum CodingKeys: String, CodingKey {
+        case id, title, isCompleted, dueDate, ekIdentifier, priority
+    }
+
+    init(
+        id: UUID = UUID(),
+        title: String,
+        isCompleted: Bool = false,
+        dueDate: Date? = nil,
+        ekIdentifier: String? = nil,
+        priority: TaskPriority = .none
+    ) {
+        self.id = id
+        self.title = title
+        self.isCompleted = isCompleted
+        self.dueDate = dueDate
+        self.ekIdentifier = ekIdentifier
+        self.priority = priority
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        title = try container.decodeIfPresent(String.self, forKey: .title) ?? ""
+        isCompleted = try container.decodeIfPresent(Bool.self, forKey: .isCompleted) ?? false
+        dueDate = try container.decodeIfPresent(Date.self, forKey: .dueDate)
+        ekIdentifier = try container.decodeIfPresent(String.self, forKey: .ekIdentifier)
+        priority = try container.decodeIfPresent(TaskPriority.self, forKey: .priority) ?? .none
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(title, forKey: .title)
+        try container.encode(isCompleted, forKey: .isCompleted)
+        try container.encodeIfPresent(dueDate, forKey: .dueDate)
+        try container.encodeIfPresent(ekIdentifier, forKey: .ekIdentifier)
+        try container.encode(priority, forKey: .priority)
+    }
 
     var isDue: Bool {
         guard !isCompleted, let due = dueDate else { return false }
@@ -78,21 +162,27 @@ struct AppSettings: Codable {
     var syncAppleNotes: Bool = false
     var syncAppleReminders: Bool = false
     var hoverToOpen: Bool = true
+    var edgeRevealDelay: Double = 0
+    var launchAtLogin: Bool = false
     var fontSize: Double = 13.5
     var language: AppLanguage = .system
 
     enum CodingKeys: String, CodingKey {
-        case edge, syncAppleNotes, syncAppleReminders, hoverToOpen, fontSize, language
+        case edge, syncAppleNotes, syncAppleReminders, hoverToOpen, edgeRevealDelay, launchAtLogin, fontSize, language
     }
 
     init() {}
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        edge = try container.decodeIfPresent(ScreenEdge.self, forKey: .edge) ?? .right
+        let decodedEdge = try container.decodeIfPresent(ScreenEdge.self, forKey: .edge) ?? .right
+        edge = decodedEdge.isVertical ? decodedEdge : .right
         syncAppleNotes = try container.decodeIfPresent(Bool.self, forKey: .syncAppleNotes) ?? false
         syncAppleReminders = try container.decodeIfPresent(Bool.self, forKey: .syncAppleReminders) ?? false
         hoverToOpen = try container.decodeIfPresent(Bool.self, forKey: .hoverToOpen) ?? true
+        let decodedDelay = try container.decodeIfPresent(Double.self, forKey: .edgeRevealDelay) ?? 0
+        edgeRevealDelay = min(max(decodedDelay, 0), 5)
+        launchAtLogin = try container.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? false
         fontSize = try container.decodeIfPresent(Double.self, forKey: .fontSize) ?? 13.5
         language = try container.decodeIfPresent(AppLanguage.self, forKey: .language) ?? .system
     }

@@ -145,10 +145,14 @@ struct EdgeTabsRail: View {
 
     var body: some View {
         Group {
-            if edge.isVertical {
-                verticalRail
+            if store.isDrawerOpen || store.isRailHovered {
+                if edge.isVertical {
+                    verticalRail
+                } else {
+                    horizontalRail
+                }
             } else {
-                horizontalRail
+                Color.clear
             }
         }
         // Economie batterie/GPU : l'animation de pulsation ne tourne que si au moins un rappel est echu

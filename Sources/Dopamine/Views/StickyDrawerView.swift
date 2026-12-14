@@ -10,6 +10,8 @@ struct StickyDrawerView: View {
     @State private var newTaskTitle = ""
     @State private var newTaskDue = Date().addingTimeInterval(3600)
     @State private var includeDueDate = false
+    @State private var newTaskPriority: TaskPriority = .none
+    @State private var editor = RichTextController()
 
     private var bindingNote: Binding<StickyNote> {
         Binding(
@@ -168,6 +170,19 @@ struct StickyDrawerView: View {
                                 .controlSize(.mini)
                         }
                     }
+                    HStack(spacing: 8) {
+                        Text(tr("task.priority"))
+                            .font(.system(size: 11))
+                            .foregroundStyle(.white.opacity(0.7))
+                        Picker("", selection: $newTaskPriority) {
+                            ForEach(TaskPriority.allCases) { priority in
+                                Text(priority.label).tag(priority)
+                            }
+                        }
+                        .labelsHidden()
+                        .controlSize(.mini)
+                        .frame(maxWidth: 130)
+                    }
                 }
                 .padding(10)
                 .background(Color.white.opacity(0.05))
@@ -198,13 +213,45 @@ struct StickyDrawerView: View {
                                         .font(.system(size: store.settings.fontSize))
                                         .strikethrough(task.isCompleted)
                                         .foregroundStyle(task.isCompleted ? .white.opacity(0.4) : .white.opacity(0.92))
-                                    if let due = task.dueDate {
-                                        Text(trDate(due))
-                                            .font(.system(size: 10.5))
-                                            .foregroundStyle(task.isDue ? current.accent.color : .white.opacity(0.45))
+                                    if task.dueDate != nil || task.priority != .none {
+                                        HStack(spacing: 6) {
+                                            if let due = task.dueDate {
+                                                Text(trDate(due))
+                                                    .font(.system(size: 10.5))
+                                                    .foregroundStyle(task.isDue ? current.accent.color : .white.opacity(0.45))
+                                            }
+                                            if task.priority != .none {
+                                                Label(task.priority.label, systemImage: "flag.fill")
+                                                    .font(.system(size: 10.5))
+                                                    .foregroundStyle(task.priority.tint)
+                                            }
+                                        }
                                     }
                                 }
                                 Spacer()
+                                Menu {
+                                    ForEach(TaskPriority.allCases) { priority in
+                                        Button {
+                                            var updated = task
+                                            updated.priority = priority
+                                            store.syncTask(updated, in: current.id)
+                                        } label: {
+                                            if task.priority == priority {
+                                                Label(priority.label, systemImage: "checkmark")
+                                            } else {
+                                                Text(priority.label)
+                                            }
+                                        }
+                                    }
+                                } label: {
+                                    Image(systemName: task.priority == .none ? "flag" : "flag.fill")
+                                        .font(.system(size: 10, weight: .semibold))
+                                        .foregroundStyle(task.priority == .none ? Color.white.opacity(0.28) : task.priority.tint)
+                                }
+                                .menuStyle(.borderlessButton)
+                                .menuIndicator(.hidden)
+                                .fixedSize()
+                                .help(tr("task.priority"))
                                 Button {
                                     store.deleteTask(task, in: current.id)
                                 } label: {
@@ -230,11 +277,16 @@ struct StickyDrawerView: View {
                     Divider().overlay(Color.white.opacity(0.06))
                 }
 
+                formattingBar
+                    .padding(.horizontal, 12)
+                    .padding(.top, 6)
+
                 RichTextEditor(
                     plainText: bindingNote.body,
                     rtfData: bindingNote.rtfData,
                     fontSize: store.settings.fontSize,
-                    noteID: current.id
+                    noteID: current.id,
+                    controller: editor
                 )
                 .frame(maxWidth: .infinity, minHeight: 90, maxHeight: .infinity)
                 .padding(.horizontal, 12)
@@ -304,12 +356,59 @@ struct StickyDrawerView: View {
         )
     }
 
+    private var formattingBar: some View {
+        HStack(spacing: 4) {
+            formatButton("bold", helpKey: "format.bold") { editor.toggleBold() }
+            formatButton("italic", helpKey: "format.italic") { editor.toggleItalic() }
+            formatButton("underline", helpKey: "format.underline") { editor.toggleUnderline() }
+            formatButton("strikethrough", helpKey: "format.strikethrough") { editor.toggleStrikethrough() }
+
+            Divider()
+                .frame(height: 14)
+                .overlay(Color.white.opacity(0.12))
+                .padding(.horizontal, 2)
+
+            formatButton("list.bullet", helpKey: "format.bullet_list") { editor.toggleBulletList() }
+            formatButton("list.number", helpKey: "format.numbered_list") { editor.toggleNumberedList() }
+
+            Divider()
+                .frame(height: 14)
+                .overlay(Color.white.opacity(0.12))
+                .padding(.horizontal, 2)
+
+            formatButton("text.alignleft", helpKey: "format.align_left") { editor.align(.left) }
+            formatButton("text.aligncenter", helpKey: "format.align_center") { editor.align(.center) }
+            formatButton("text.alignright", helpKey: "format.align_right") { editor.align(.right) }
+
+            Spacer(minLength: 0)
+        }
+    }
+
+    private func formatButton(_ symbol: String, helpKey: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.white.opacity(0.72))
+                .frame(width: 22, height: 20)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(tr(helpKey))
+        .accessibilityLabel(Text(tr(helpKey)))
+    }
+
     private func commitNewTask(to noteID: UUID) {
         let trimmed = newTaskTitle.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
-        store.addTask(to: noteID, title: trimmed, due: includeDueDate ? newTaskDue : nil)
+        store.addTask(
+            to: noteID,
+            title: trimmed,
+            due: includeDueDate ? newTaskDue : nil,
+            priority: newTaskPriority
+        )
         newTaskTitle = ""
         includeDueDate = false
+        newTaskPriority = .none
         showReminderPicker = false
     }
 }

@@ -2,6 +2,7 @@ import Foundation
 import SwiftUI
 import AppKit
 import Observation
+import ServiceManagement
 
 extension Notification.Name {
     static let dopamineLanguageDidChange = Notification.Name("com.infinition.dopamine.languageDidChange")
@@ -80,6 +81,7 @@ final class DopamineStore {
         configureRemindersObserver()
         scheduleNextDueTimer()
         restartNotesSyncLoopIfNeeded()
+        refreshLaunchAtLoginStatus()
     }
 
     func persist() {
@@ -91,6 +93,48 @@ final class DopamineStore {
         L10n.shared.setLanguage(language)
         persist()
         NotificationCenter.default.post(name: .dopamineLanguageDidChange, object: nil)
+    }
+
+    func setEdge(_ edge: ScreenEdge) {
+        guard edge.isVertical, settings.edge != edge else { return }
+        settings.edge = edge
+        persist()
+    }
+
+    func setLaunchAtLogin(_ enabled: Bool) {
+        guard Bundle.main.bundleURL.pathExtension == "app" else {
+            settings.launchAtLogin = false
+            persist()
+            return
+        }
+        let service = SMAppService.mainApp
+        do {
+            if enabled {
+                if service.status != .enabled {
+                    try service.register()
+                }
+                settings.launchAtLogin = true
+            } else {
+                if service.status != .notRegistered {
+                    try service.unregister()
+                }
+                settings.launchAtLogin = false
+            }
+        } catch {
+            let status = service.status
+            settings.launchAtLogin = status == .enabled || status == .requiresApproval
+        }
+        persist()
+    }
+
+    func refreshLaunchAtLoginStatus() {
+        guard Bundle.main.bundleURL.pathExtension == "app" else { return }
+        let status = SMAppService.mainApp.status
+        let active = status == .enabled || status == .requiresApproval
+        if settings.launchAtLogin != active {
+            settings.launchAtLogin = active
+            persist()
+        }
     }
 
     func toggleDrawer() {
@@ -257,9 +301,9 @@ final class DopamineStore {
         scheduleNotesPush(for: copy.id)
     }
 
-    func addTask(to noteID: UUID, title: String = "", due: Date? = nil) {
+    func addTask(to noteID: UUID, title: String = "", due: Date? = nil, priority: TaskPriority = .none) {
         guard let idx = notes.firstIndex(where: { $0.id == noteID }) else { return }
-        var item = TaskItem(title: title, dueDate: due)
+        var item = TaskItem(title: title, dueDate: due, priority: priority)
         if settings.syncAppleReminders && remindersSync.hasAccess {
             item.ekIdentifier = remindersSync.upsert(task: item, noteTitle: notes[idx].title)
         }
@@ -464,10 +508,12 @@ final class DopamineStore {
                    let remote = states[ekID] {
                     if notes[nIdx].tasks[tIdx].isCompleted != remote.completed ||
                        notes[nIdx].tasks[tIdx].title != remote.title ||
-                       notes[nIdx].tasks[tIdx].dueDate != remote.due {
+                       notes[nIdx].tasks[tIdx].dueDate != remote.due ||
+                       notes[nIdx].tasks[tIdx].priority != remote.priority {
                         notes[nIdx].tasks[tIdx].isCompleted = remote.completed
                         notes[nIdx].tasks[tIdx].title = remote.title
                         notes[nIdx].tasks[tIdx].dueDate = remote.due
+                        notes[nIdx].tasks[tIdx].priority = remote.priority
                         changed = true
                     }
                 }

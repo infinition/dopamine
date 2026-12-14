@@ -3,7 +3,6 @@
   "edge.left": "Left",
   "edge.top": "Top",
   "edge.bottom": "Bottom",
-
   "menu.toggle_drawer": "Open / Close Drawer (Option+A)",
   "menu.new_note": "New Note (Option+N)",
   "menu.search_settings": "Search & Settings...",
@@ -17,14 +16,12 @@
   "menu.select_all": "Select All",
   "menu.window": "Window",
   "menu.close": "Close",
-
   "seed.quick.title": "Quick",
   "seed.quick.body": "Quick notes available on all your Spaces.\nShortcut: Option+A to open/close.",
   "seed.todos.title": "To-dos",
   "seed.todos.task1": "Test Option+A on another virtual desktop",
   "seed.todos.task2": "Enable Apple Reminders sync",
   "seed.ideas.title": "Ideas",
-
   "note.untitled": "New note",
   "note.duplicate_suffix": "%@ (Notes)",
   "note.title_placeholder": "Title",
@@ -46,35 +43,30 @@
   "note.task_delete": "Delete task",
   "note.task_count.one": "%d task",
   "note.task_count.other": "%d tasks",
-
   "rail.drag_help": "Drag to move the rail to another screen edge",
   "rail.new_note": "New note",
   "rail.pull_help": "Hold on a tab to pull the note open",
-
   "sidebar.search": "Search notes",
   "sidebar.archived": "Archived",
   "sidebar.general": "General",
   "sidebar.sync": "Apple Sync",
   "sidebar.shortcuts": "Shortcuts",
-
   "search.placeholder": "Search active and archived notes...",
   "search.open_side": "Open on the side",
   "search.empty_selection": "Select a note",
-
   "settings.general.edge": "Screen edge",
+  "settings.general.edge_reveal_delay": "Edge reveal delay (%@ s)",
   "settings.general.hover": "Reveal note by holding on a tab",
   "settings.general.font_size": "Text size (%@ pt)",
   "settings.general.language": "Language",
   "settings.general.language.system": "System",
   "settings.general.language.english": "English",
   "settings.general.language.french": "Français",
-
   "settings.sync.section": "iPhone sync without an iOS app",
   "settings.sync.notes": "Sync text with Apple Notes (Dopamine folder)",
   "settings.sync.reminders": "Sync tasks and reminders with Apple Reminders (Dopamine list)",
   "settings.sync.privacy_section": "Privacy and battery",
   "settings.sync.privacy_text": "Local storage encrypted with AES-256-GCM (key in the macOS Keychain). Reminders sync is fully event-driven (no polling).",
-
   "shortcuts.global.section": "Global shortcuts (all Spaces)",
   "shortcuts.toggle": "Open / close active note",
   "shortcuts.dictation": "Local voice dictation",
@@ -87,6 +79,21 @@
   "shortcut.dictation": "Ctrl + Option + Space",
   "shortcut.option_n": "Option + N",
   "shortcut.format": "Cmd + B / I / U",
-
-  "reminders.note_prefix": "Dopamine: %@"
+  "reminders.note_prefix": "Dopamine: %@",
+  "menu.edge": "Tab side",
+  "settings.general.launch_at_login": "Launch at login",
+  "task.priority": "Priority",
+  "task.priority.none": "None",
+  "task.priority.low": "Low",
+  "task.priority.medium": "Medium",
+  "task.priority.high": "High",
+  "format.bold": "Bold (Cmd+B)",
+  "format.italic": "Italic (Cmd+I)",
+  "format.underline": "Underline (Cmd+U)",
+  "format.strikethrough": "Strikethrough (Cmd+Shift+X)",
+  "format.bullet_list": "Bulleted list",
+  "format.numbered_list": "Numbered list",
+  "format.align_left": "Align left",
+  "format.align_center": "Center",
+  "format.align_right": "Align right"
 }

@@ -67,6 +67,7 @@ final class RemindersSync {
         reminder.title = task.title
         reminder.notes = tr("reminders.note_prefix", noteTitle)
         reminder.isCompleted = task.isCompleted
+        reminder.priority = task.priority.eventKitValue
 
         if let due = task.dueDate {
             reminder.dueDateComponents = Calendar.current.dateComponents(
@@ -104,15 +105,15 @@ final class RemindersSync {
         }
     }
 
-    func fetchCompletionStates() async -> [String: (title: String, completed: Bool, due: Date?)] {
+    func fetchCompletionStates() async -> [String: (title: String, completed: Bool, due: Date?, priority: TaskPriority)] {
         guard hasAccess, let calendar = getOrCreateCalendar() else { return [:] }
         let predicate = store.predicateForReminders(in: [calendar])
         return await withCheckedContinuation { continuation in
             store.fetchReminders(matching: predicate) { reminders in
-                var map: [String: (String, Bool, Date?)] = [:]
+                var map: [String: (String, Bool, Date?, TaskPriority)] = [:]
                 for r in reminders ?? [] {
                     let due = r.dueDateComponents.flatMap { Calendar.current.date(from: $0) }
-                    map[r.calendarItemIdentifier] = (r.title ?? "", r.isCompleted, due)
+                    map[r.calendarItemIdentifier] = (r.title ?? "", r.isCompleted, due, TaskPriority(eventKitPriority: r.priority))
                 }
                 continuation.resume(returning: map)
             }

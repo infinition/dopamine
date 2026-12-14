@@ -21,12 +21,13 @@ final class EdgePanelController {
     private var wasDrawerOpen = false
     private var pointerInside = false
     private var closeWorkItem: DispatchWorkItem?
+    private var revealWorkItem: DispatchWorkItem?
     private var mouseMonitors: [Any] = []
 
-    private let closedRailThickness: CGFloat = 28
+    private let hiddenThickness: CGFloat = 1
+    private let edgeTriggerThickness: CGFloat = 4
     private let hoverRailWidth: CGFloat = 204
     private let openVerticalWidth: CGFloat = 400
-    private let horizontalClosedThickness: CGFloat = 28
     private let horizontalHoverHeight: CGFloat = 60
     private let horizontalOpenWidth: CGFloat = 360
     private let openPanelHeight: CGFloat = 550
@@ -36,7 +37,7 @@ final class EdgePanelController {
         self.openSearchWindow = openSearchWindow
 
         self.panel = NonActivatingEdgePanel(
-            contentRect: NSRect(x: 0, y: 0, width: closedRailThickness, height: 200),
+            contentRect: NSRect(x: 0, y: 0, width: hiddenThickness, height: hiddenThickness),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
@@ -53,6 +54,7 @@ final class EdgePanelController {
     deinit {
         mouseMonitors.forEach { NSEvent.removeMonitor($0) }
         closeWorkItem?.cancel()
+        revealWorkItem?.cancel()
     }
 
     private func configurePanel() {
@@ -113,21 +115,29 @@ final class EdgePanelController {
 
         let distLeft = abs(loc.x - f.minX)
         let distRight = abs(f.maxX - loc.x)
-        let distTop = abs(f.maxY - loc.y)
-        let distBottom = abs(loc.y - f.minY)
-
-        let minDist = min(distLeft, distRight, distTop, distBottom)
-        let newEdge: ScreenEdge
-        if minDist == distLeft { newEdge = .left }
-        else if minDist == distRight { newEdge = .right }
-        else if minDist == distTop { newEdge = .top }
-        else { newEdge = .bottom }
+        let newEdge: ScreenEdge = distLeft <= distRight ? .left : .right
 
         if store.settings.edge != newEdge {
-            store.settings.edge = newEdge
-            store.persist()
-            reposition(animated: true)
+            store.setEdge(newEdge)
+            edgeDidChange()
         }
+    }
+
+    /// Reinitialise le survol et replace le panneau apres un changement de bord.
+    func edgeDidChange() {
+        closeWorkItem?.cancel()
+        closeWorkItem = nil
+        revealWorkItem?.cancel()
+        revealWorkItem = nil
+        store.cancelTabPull()
+        pointerInside = false
+        if store.isRailHovered {
+            withAnimation(.spring(response: 0.22, dampingFraction: 0.86)) {
+                store.isRailHovered = false
+            }
+        }
+        reposition(animated: false)
+        refreshHoverState()
     }
 
     private func screenContainingMouse() -> NSScreen? {
@@ -141,27 +151,22 @@ final class EdgePanelController {
 
     private func desiredSize(open: Bool, hovered: Bool, edge: ScreenEdge, noteCount: Int) -> NSSize {
         let count = CGFloat(max(noteCount, 0))
+        if !open && !hovered {
+            return NSSize(width: hiddenThickness, height: hiddenThickness)
+        }
         if edge.isVertical {
             if open {
                 return NSSize(width: openVerticalWidth, height: openPanelHeight)
             }
-            if hovered {
-                let rows = count * 34 + max(count - 1, 0) * 6
-                let height = max(96, 24 + 6 + rows + 6 + 34 + 16)
-                return NSSize(width: hoverRailWidth, height: height)
-            }
-            let rows = count * 30 + max(count - 1, 0) * 6
-            return NSSize(width: closedRailThickness, height: max(46, rows + 16))
+            let rows = count * 34 + max(count - 1, 0) * 6
+            let height = max(96, 24 + 6 + rows + 6 + 34 + 16)
+            return NSSize(width: hoverRailWidth, height: height)
         } else {
             if open {
                 return NSSize(width: horizontalOpenWidth, height: openPanelHeight)
             }
-            if hovered {
-                let width = 16 + 24 + 96 + 6 * (count + 1) + 136 * count
-                return NSSize(width: max(142, width), height: horizontalHoverHeight)
-            }
-            let width = 16 + 32 * count + max(count - 1, 0) * 6
-            return NSSize(width: max(48, width), height: horizontalClosedThickness)
+            let width = 16 + 24 + 96 + 6 * (count + 1) + 136 * count
+            return NSSize(width: max(142, width), height: horizontalHoverHeight)
         }
     }
 
@@ -209,6 +214,8 @@ final class EdgePanelController {
         guard let screen = targetScreen() else { return }
         let visible = screen.visibleFrame
         let edge = store.settings.edge
+        let active = store.isDrawerOpen || store.isRailHovered
+        panel.ignoresMouseEvents = !active
         let size = clampedSize(
             desiredSize(
                 open: store.isDrawerOpen,
@@ -264,20 +271,22 @@ final class EdgePanelController {
         return frame(for: size, edge: edge, visible: visible)
     }
 
-    private func collapsedFrame() -> NSRect? {
-        guard let screen = panel.screen ?? targetScreen() else { return nil }
+    private func edgeTriggerContains(_ location: NSPoint) -> Bool {
+        guard let screen = screenContainingMouse() ?? panel.screen ?? targetScreen() else { return false }
         let visible = screen.visibleFrame
-        let edge = store.settings.edge
-        let size = clampedSize(
-            desiredSize(
-                open: false,
-                hovered: false,
-                edge: edge,
-                noteCount: store.activeNotes.count
-            ),
-            visible: visible
-        )
-        return frame(for: size, edge: edge, visible: visible)
+        let thickness = edgeTriggerThickness
+        let zone: NSRect
+        switch store.settings.edge {
+        case .right:
+            zone = NSRect(x: visible.maxX - thickness, y: visible.minY, width: thickness, height: visible.height)
+        case .left:
+            zone = NSRect(x: visible.minX, y: visible.minY, width: thickness, height: visible.height)
+        case .top:
+            zone = NSRect(x: visible.minX, y: visible.maxY - thickness, width: visible.width, height: thickness)
+        case .bottom:
+            zone = NSRect(x: visible.minX, y: visible.minY, width: visible.width, height: thickness)
+        }
+        return zone.contains(location)
     }
 
     private func refreshHoverState() {
@@ -286,9 +295,9 @@ final class EdgePanelController {
         if store.isDrawerOpen {
             inside = hoverFrame()?.contains(location) ?? false
         } else if pointerInside && store.isRailHovered {
-            inside = hoverFrame()?.contains(location) ?? false
+            inside = (hoverFrame()?.contains(location) ?? false) || edgeTriggerContains(location)
         } else {
-            inside = collapsedFrame()?.insetBy(dx: -6, dy: -6).contains(location) ?? false
+            inside = edgeTriggerContains(location)
         }
         guard inside != pointerInside else { return }
         pointerInside = inside
@@ -297,11 +306,28 @@ final class EdgePanelController {
             closeWorkItem?.cancel()
             closeWorkItem = nil
             if !store.isRailHovered {
-                withAnimation(.spring(response: 0.22, dampingFraction: 0.86)) {
-                    store.isRailHovered = true
+                let delay = store.settings.edgeRevealDelay
+                if delay <= 0.001 {
+                    revealWorkItem?.cancel()
+                    revealWorkItem = nil
+                    withAnimation(.spring(response: 0.22, dampingFraction: 0.86)) {
+                        store.isRailHovered = true
+                    }
+                } else if revealWorkItem == nil {
+                    let item = DispatchWorkItem { [weak self] in
+                        guard let self, self.pointerInside, !self.store.isDrawerOpen, !self.store.isRailHovered else { return }
+                        self.revealWorkItem = nil
+                        withAnimation(.spring(response: 0.22, dampingFraction: 0.86)) {
+                            self.store.isRailHovered = true
+                        }
+                    }
+                    revealWorkItem = item
+                    DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
                 }
             }
         } else {
+            revealWorkItem?.cancel()
+            revealWorkItem = nil
             store.cancelTabPull()
             if store.isRailHovered {
                 withAnimation(.spring(response: 0.22, dampingFraction: 0.86)) {

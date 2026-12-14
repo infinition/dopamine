@@ -1,0 +1,65 @@
+import XCTest
+import AppKit
+@testable import Dopamine
+
+final class ModelAndEditorTests: XCTestCase {
+    func testLegacyTaskWithoutPriorityDecodes() throws {
+        let json = """
+        {"id":"11111111-1111-1111-1111-111111111111","title":"Call mom","isCompleted":false}
+        """
+        let task = try JSONDecoder().decode(TaskItem.self, from: Data(json.utf8))
+        XCTAssertEqual(task.title, "Call mom")
+        XCTAssertEqual(task.priority, .none)
+        XCTAssertFalse(task.isCompleted)
+    }
+
+    func testSettingsNormalizeHorizontalEdgeAndDecodeLaunchAtLogin() throws {
+        let legacy = try JSONDecoder().decode(AppSettings.self, from: Data("{\"edge\":\"top\"}".utf8))
+        XCTAssertEqual(legacy.edge, .right)
+        XCTAssertFalse(legacy.launchAtLogin)
+
+        let side = try JSONDecoder().decode(AppSettings.self, from: Data("{\"edge\":\"left\",\"launchAtLogin\":true,\"edgeRevealDelay\":2.25}".utf8))
+        XCTAssertEqual(side.edge, .left)
+        XCTAssertTrue(side.launchAtLogin)
+        XCTAssertEqual(side.edgeRevealDelay, 2.25, accuracy: 0.001)
+
+        let clampedHigh = try JSONDecoder().decode(AppSettings.self, from: Data("{\"edgeRevealDelay\":99}".utf8))
+        XCTAssertEqual(clampedHigh.edgeRevealDelay, 5, accuracy: 0.001)
+        let clampedLow = try JSONDecoder().decode(AppSettings.self, from: Data("{\"edgeRevealDelay\":-3}".utf8))
+        XCTAssertEqual(clampedLow.edgeRevealDelay, 0, accuracy: 0.001)
+    }
+
+    func testPriorityEventKitMapping() {
+        XCTAssertEqual(TaskPriority.high.eventKitValue, 1)
+        XCTAssertEqual(TaskPriority.medium.eventKitValue, 5)
+        XCTAssertEqual(TaskPriority.low.eventKitValue, 9)
+        XCTAssertEqual(TaskPriority.none.eventKitValue, 0)
+        XCTAssertEqual(TaskPriority(eventKitPriority: 3), .high)
+        XCTAssertEqual(TaskPriority(eventKitPriority: 5), .medium)
+        XCTAssertEqual(TaskPriority(eventKitPriority: 8), .low)
+        XCTAssertEqual(TaskPriority(eventKitPriority: 0), .none)
+    }
+
+    func testListAndStrikethroughFormatting() {
+        let textView = RichTextView(frame: NSRect(x: 0, y: 0, width: 240, height: 120))
+        textView.string = "First line\nSecond line"
+        textView.setSelectedRange(NSRange(location: 0, length: (textView.string as NSString).length))
+
+        textView.toggleList(.bullet)
+        let listStyle = textView.textStorage?.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle
+        XCTAssertEqual(listStyle?.textLists.first?.markerFormat, .disc)
+
+        textView.toggleList(.numbered)
+        let numberedStyle = textView.textStorage?.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle
+        XCTAssertEqual(numberedStyle?.textLists.first?.markerFormat, .decimal)
+
+        textView.toggleList(.numbered)
+        let plainStyle = textView.textStorage?.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle
+        XCTAssertTrue(plainStyle?.textLists.isEmpty ?? true)
+
+        textView.setSelectedRange(NSRange(location: 0, length: 5))
+        textView.toggleStrikethrough()
+        let strike = textView.textStorage?.attribute(.strikethroughStyle, at: 0, effectiveRange: nil) as? Int
+        XCTAssertEqual(strike, NSUnderlineStyle.single.rawValue)
+    }
+}

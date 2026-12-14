@@ -3,7 +3,6 @@
   "edge.left": "Gauche",
   "edge.top": "Haut",
   "edge.bottom": "Bas",
-
   "menu.toggle_drawer": "Ouvrir / Fermer le tiroir (Option+A)",
   "menu.new_note": "Nouvelle note (Option+N)",
   "menu.search_settings": "Rechercher et réglages...",
@@ -17,14 +16,12 @@
   "menu.select_all": "Tout sélectionner",
   "menu.window": "Fenêtre",
   "menu.close": "Fermer",
-
   "seed.quick.title": "Rapide",
   "seed.quick.body": "Notes rapides accessibles sur tous tes Spaces.\nRaccourci : Option+A pour ouvrir/fermer.",
   "seed.todos.title": "À faire",
   "seed.todos.task1": "Tester Option+A sur un autre bureau virtuel",
   "seed.todos.task2": "Activer la synchro Apple Rappels",
   "seed.ideas.title": "Idées",
-
   "note.untitled": "Nouvelle note",
   "note.duplicate_suffix": "%@ (Notes)",
   "note.title_placeholder": "Titre",
@@ -46,35 +43,30 @@
   "note.task_delete": "Supprimer la tâche",
   "note.task_count.one": "%d tâche",
   "note.task_count.other": "%d tâches",
-
   "rail.drag_help": "Glisser pour déplacer le rail sur un autre bord de l'écran",
   "rail.new_note": "Nouvelle note",
   "rail.pull_help": "Maintiens sur une languette pour tirer la note",
-
   "sidebar.search": "Rechercher des notes",
   "sidebar.archived": "Archivées",
   "sidebar.general": "Général",
   "sidebar.sync": "Synchro Apple",
   "sidebar.shortcuts": "Raccourcis",
-
   "search.placeholder": "Rechercher dans les notes actives et archivées...",
   "search.open_side": "Ouvrir sur le côté",
   "search.empty_selection": "Sélectionne une note",
-
   "settings.general.edge": "Bord de l'écran",
+  "settings.general.edge_reveal_delay": "Délai d'apparition au bord (%@ s)",
   "settings.general.hover": "Révéler la note en insistant sur une languette",
   "settings.general.font_size": "Taille du texte (%@ pt)",
   "settings.general.language": "Langue",
   "settings.general.language.system": "Système",
   "settings.general.language.english": "English",
   "settings.general.language.french": "Français",
-
   "settings.sync.section": "Synchro iPhone sans app iOS",
   "settings.sync.notes": "Synchroniser les textes avec Apple Notes (dossier Dopamine)",
   "settings.sync.reminders": "Synchroniser les tâches et rappels avec Apple Rappels (liste Dopamine)",
   "settings.sync.privacy_section": "Confidentialité et batterie",
   "settings.sync.privacy_text": "Stockage local chiffré AES-256-GCM (clé dans le Trousseau macOS). Synchro Rappels 100% événementielle (zéro polling).",
-
   "shortcuts.global.section": "Raccourcis globaux (tous les Spaces)",
   "shortcuts.toggle": "Ouvrir / fermer la note active",
   "shortcuts.dictation": "Dictée vocale locale",
@@ -87,6 +79,21 @@
   "shortcut.dictation": "Ctrl + Option + Espace",
   "shortcut.option_n": "Option + N",
   "shortcut.format": "Cmd + B / I / U",
-
-  "reminders.note_prefix": "Dopamine : %@"
+  "reminders.note_prefix": "Dopamine : %@",
+  "menu.edge": "Côté des languettes",
+  "settings.general.launch_at_login": "Lancer à l'ouverture de session",
+  "task.priority": "Priorité",
+  "task.priority.none": "Aucune",
+  "task.priority.low": "Basse",
+  "task.priority.medium": "Moyenne",
+  "task.priority.high": "Haute",
+  "format.bold": "Gras (Cmd+B)",
+  "format.italic": "Italique (Cmd+I)",
+  "format.underline": "Souligné (Cmd+U)",
+  "format.strikethrough": "Barré (Cmd+Maj+X)",
+  "format.bullet_list": "Liste à puces",
+  "format.numbered_list": "Liste numérotée",
+  "format.align_left": "Aligner à gauche",
+  "format.align_center": "Centrer",
+  "format.align_right": "Aligner à droite"
 }

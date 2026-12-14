@@ -1,23 +1,86 @@
 import SwiftUI
 import AppKit
 
+enum RichListStyle {
+    case bullet
+    case numbered
+
+    var markerFormat: NSTextList.MarkerFormat {
+        switch self {
+        case .bullet: return .disc
+        case .numbered: return .decimal
+        }
+    }
+}
+
+/// Contrôleur partagé entre la barre de formatage SwiftUI et le NSTextView natif.
+final class RichTextController {
+    weak var textView: RichTextView?
+
+    func toggleBold() {
+        textView?.toggleFontTrait(.boldFontMask)
+        focus()
+    }
+
+    func toggleItalic() {
+        textView?.toggleFontTrait(.italicFontMask)
+        focus()
+    }
+
+    func toggleUnderline() {
+        textView?.toggleUnderline()
+        focus()
+    }
+
+    func toggleStrikethrough() {
+        textView?.toggleStrikethrough()
+        focus()
+    }
+
+    func toggleBulletList() {
+        textView?.toggleList(.bullet)
+        focus()
+    }
+
+    func toggleNumberedList() {
+        textView?.toggleList(.numbered)
+        focus()
+    }
+
+    func align(_ alignment: NSTextAlignment) {
+        textView?.setAlignment(alignment)
+        focus()
+    }
+
+    private func focus() {
+        if let textView {
+            textView.window?.makeFirstResponder(textView)
+        }
+    }
+}
+
 /// NSTextView subclass with native Cmd+B / Cmd+I / Cmd+U handling and clickable links.
 final class RichTextView: NSTextView {
     override func keyDown(with event: NSEvent) {
         let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
-        if modifiers == .command, let key = event.charactersIgnoringModifiers?.lowercased() {
-            switch key {
-            case "b":
-                toggleFontTrait(.boldFontMask)
+        if let key = event.charactersIgnoringModifiers?.lowercased() {
+            if modifiers == .command {
+                switch key {
+                case "b":
+                    toggleFontTrait(.boldFontMask)
+                    return
+                case "i":
+                    toggleFontTrait(.italicFontMask)
+                    return
+                case "u":
+                    toggleUnderline()
+                    return
+                default:
+                    break
+                }
+            } else if modifiers == [.command, .shift], key == "x" {
+                toggleStrikethrough()
                 return
-            case "i":
-                toggleFontTrait(.italicFontMask)
-                return
-            case "u":
-                toggleUnderline()
-                return
-            default:
-                break
             }
         }
         super.keyDown(with: event)
@@ -45,7 +108,7 @@ final class RichTextView: NSTextView {
         return font ?? NSFont.systemFont(ofSize: NSFont.systemFontSize)
     }
 
-    private func toggleFontTrait(_ trait: NSFontTraitMask) {
+    func toggleFontTrait(_ trait: NSFontTraitMask) {
         let range = selectedRange()
         let manager = NSFontManager.shared
         let baseFont = currentFont(at: range.location)
@@ -66,7 +129,7 @@ final class RichTextView: NSTextView {
         typingAttributes[.font] = newFont
     }
 
-    private func toggleUnderline() {
+    func toggleUnderline() {
         let range = selectedRange()
         let current = range.length > 0
             ? textStorage?.attribute(.underlineStyle, at: range.location, effectiveRange: nil) as? Int
@@ -86,6 +149,113 @@ final class RichTextView: NSTextView {
             typingAttributes.removeValue(forKey: .underlineStyle)
         } else {
             typingAttributes[.underlineStyle] = NSUnderlineStyle.single.rawValue
+        }
+    }
+
+    func toggleStrikethrough() {
+        let range = selectedRange()
+        let current = range.length > 0
+            ? textStorage?.attribute(.strikethroughStyle, at: range.location, effectiveRange: nil) as? Int
+            : typingAttributes[.strikethroughStyle] as? Int
+        let isStruck = (current ?? 0) != 0
+        if range.length > 0 {
+            if shouldChangeText(in: range, replacementString: nil) {
+                if isStruck {
+                    textStorage?.removeAttribute(.strikethroughStyle, range: range)
+                } else {
+                    textStorage?.addAttribute(.strikethroughStyle, value: NSUnderlineStyle.single.rawValue, range: range)
+                }
+                didChangeText()
+            }
+        }
+        if isStruck {
+            typingAttributes.removeValue(forKey: .strikethroughStyle)
+        } else {
+            typingAttributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
+        }
+    }
+
+    func toggleList(_ style: RichListStyle) {
+        guard let storage = textStorage else { return }
+        let marker = style.markerFormat
+        let selected = selectedRange()
+
+        if storage.length == 0 {
+            let paragraph = NSMutableParagraphStyle()
+            paragraph.textLists = [NSTextList(markerFormat: marker, options: 0)]
+            paragraph.firstLineHeadIndent = 0
+            paragraph.headIndent = 18
+            typingAttributes[.paragraphStyle] = paragraph
+            return
+        }
+
+        guard let targetRange = paragraphRange(for: selected, in: storage) else { return }
+        let existing = storage.attribute(.paragraphStyle, at: targetRange.location, effectiveRange: nil) as? NSParagraphStyle
+        let alreadyListed = (existing?.textLists ?? []).contains { $0.markerFormat == marker }
+        guard shouldChangeText(in: targetRange, replacementString: nil) else { return }
+
+        let sharedList = NSTextList(markerFormat: marker, options: 0)
+        storage.beginEditing()
+        storage.enumerateAttribute(.paragraphStyle, in: targetRange, options: []) { value, range, _ in
+            let paragraph = (value as? NSParagraphStyle)?.mutableCopy() as? NSMutableParagraphStyle ?? NSMutableParagraphStyle()
+            var lists = paragraph.textLists
+            if alreadyListed {
+                lists.removeAll { $0.markerFormat == marker }
+                paragraph.textLists = lists
+                if lists.isEmpty {
+                    paragraph.firstLineHeadIndent = 0
+                    paragraph.headIndent = 0
+                }
+            } else {
+                lists.removeAll { $0.markerFormat == .disc || $0.markerFormat == .decimal }
+                lists.append(sharedList)
+                paragraph.textLists = lists
+                paragraph.firstLineHeadIndent = 0
+                paragraph.headIndent = 18
+            }
+            storage.addAttribute(.paragraphStyle, value: paragraph, range: range)
+        }
+        storage.endEditing()
+        didChangeText()
+        syncTypingParagraphStyle(from: storage)
+    }
+
+    func setAlignment(_ alignment: NSTextAlignment) {
+        guard let storage = textStorage else { return }
+        if storage.length == 0 {
+            let paragraph = (typingAttributes[.paragraphStyle] as? NSParagraphStyle)?.mutableCopy() as? NSMutableParagraphStyle ?? NSMutableParagraphStyle()
+            paragraph.alignment = alignment
+            typingAttributes[.paragraphStyle] = paragraph
+            return
+        }
+        let selected = selectedRange()
+        guard let targetRange = paragraphRange(for: selected, in: storage) else { return }
+        guard shouldChangeText(in: targetRange, replacementString: nil) else { return }
+        storage.beginEditing()
+        storage.enumerateAttribute(.paragraphStyle, in: targetRange, options: []) { value, range, _ in
+            let paragraph = (value as? NSParagraphStyle)?.mutableCopy() as? NSMutableParagraphStyle ?? NSMutableParagraphStyle()
+            paragraph.alignment = alignment
+            storage.addAttribute(.paragraphStyle, value: paragraph, range: range)
+        }
+        storage.endEditing()
+        didChangeText()
+        syncTypingParagraphStyle(from: storage)
+    }
+
+    private func paragraphRange(for selected: NSRange, in storage: NSTextStorage) -> NSRange? {
+        let string = storage.string as NSString
+        guard string.length > 0 else { return nil }
+        let location = min(max(selected.location, 0), string.length - 1)
+        let length = selected.length > 0 ? min(selected.length, string.length - location) : 0
+        return string.paragraphRange(for: NSRange(location: location, length: length))
+    }
+
+    private func syncTypingParagraphStyle(from storage: NSTextStorage) {
+        guard storage.length > 0 else { return }
+        let location = min(selectedRange().location, storage.length - 1)
+        if let paragraph = storage.attribute(.paragraphStyle, at: location, effectiveRange: nil) as? NSParagraphStyle,
+           let copy = paragraph.mutableCopy() as? NSMutableParagraphStyle {
+            typingAttributes[.paragraphStyle] = copy
         }
     }
 
@@ -119,13 +289,14 @@ final class RichTextView: NSTextView {
     }
 }
 
-/// Editeur NSTextView natif : supporte Cmd+B, Cmd+I, Cmd+U, liens cliquables,
-/// et persiste le formatage riche en RTF tout en synchronisant le texte brut.
+/// Editeur NSTextView natif : gras, italique, souligne, barre, listes, alignement,
+/// verification orthographique et correction automatique, liens cliquables, RTF.
 struct RichTextEditor: NSViewRepresentable {
     @Binding var plainText: String
     @Binding var rtfData: Data?
     var fontSize: Double
     var noteID: UUID
+    var controller: RichTextController?
 
     func makeCoordinator() -> Coordinator {
         Coordinator(self)
@@ -147,6 +318,10 @@ struct RichTextEditor: NSViewRepresentable {
         textView.drawsBackground = false
         textView.isAutomaticLinkDetectionEnabled = true
         textView.isAutomaticDataDetectionEnabled = true
+        textView.isContinuousSpellCheckingEnabled = true
+        textView.isGrammarCheckingEnabled = true
+        textView.isAutomaticSpellingCorrectionEnabled = true
+        NSSpellChecker.shared.automaticallyIdentifiesLanguages = true
         textView.isAutomaticQuoteSubstitutionEnabled = false
         textView.isAutomaticDashSubstitutionEnabled = false
         textView.textContainerInset = NSSize(width: 2, height: 6)
@@ -171,6 +346,7 @@ struct RichTextEditor: NSViewRepresentable {
         textView.textContainer?.containerSize = NSSize(width: 0, height: CGFloat.greatestFiniteMagnitude)
 
         loadContent(into: textView)
+        controller?.textView = textView
         scrollView.documentView = textView
         return scrollView
     }
@@ -178,6 +354,9 @@ struct RichTextEditor: NSViewRepresentable {
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
         guard let textView = scrollView.documentView as? RichTextView else { return }
         context.coordinator.parent = self
+        if controller?.textView !== textView {
+            controller?.textView = textView
+        }
         if context.coordinator.noteID != noteID {
             context.coordinator.noteID = noteID
             context.coordinator.isEditing = false
@@ -204,6 +383,7 @@ struct RichTextEditor: NSViewRepresentable {
             ]
             textView.textStorage?.setAttributedString(NSAttributedString(string: plainText, attributes: attrs))
         }
+        textView.isContinuousSpellCheckingEnabled = true
     }
 
     final class Coordinator: NSObject, NSTextViewDelegate {

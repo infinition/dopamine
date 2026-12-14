@@ -125,21 +125,40 @@ struct SearchWindowView: View {
 
     private var generalSettingsView: some View {
         Form {
-            Picker(tr("settings.general.edge"), selection: $store.settings.edge) {
-                ForEach(ScreenEdge.allCases) { edge in
+            Picker(
+                tr("settings.general.edge"),
+                selection: Binding(
+                    get: { store.settings.edge },
+                    set: { store.setEdge($0) }
+                )
+            ) {
+                ForEach(ScreenEdge.sideEdges) { edge in
                     Text(edge.label).tag(edge)
                 }
             }
+            .pickerStyle(.segmented)
             .onChange(of: store.settings.edge) { _, _ in
-                store.persist()
                 onEdgeChanged()
             }
+
+            Slider(value: $store.settings.edgeRevealDelay, in: 0...5, step: 0.25) {
+                Text(tr("settings.general.edge_reveal_delay", trDecimal(store.settings.edgeRevealDelay, fractionDigits: 2)))
+            }
+            .onChange(of: store.settings.edgeRevealDelay) { _, _ in store.persist() }
 
             Toggle(tr("settings.general.hover"), isOn: $store.settings.hoverToOpen)
                 .onChange(of: store.settings.hoverToOpen) { _, newValue in
                     store.persist()
                     if !newValue { store.cancelTabPull() }
                 }
+
+            Toggle(
+                tr("settings.general.launch_at_login"),
+                isOn: Binding(
+                    get: { store.settings.launchAtLogin },
+                    set: { store.setLaunchAtLogin($0) }
+                )
+            )
 
             Slider(value: $store.settings.fontSize, in: 11...18, step: 0.5) {
                 Text(tr("settings.general.font_size", trDecimal(store.settings.fontSize)))
