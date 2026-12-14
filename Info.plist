@@ -12,6 +12,8 @@
     <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
     <string>com.infinition.Dopamine</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
     <key>CFBundleLocalizations</key>
     <array>
         <string>en</string>
@@ -34,7 +36,9 @@
     <key>NSRemindersFullAccessUsageDescription</key>
     <string>Dopamine syncs your tasks and creates quick reminders with due dates and alerts in Apple Reminders.</string>
     <key>NSAppleEventsUsageDescription</key>
-    <string>Dopamine syncs your notes with the Dopamine folder in Apple Notes and can import an existing note when you choose it.</string>
+    <string>Dopamine syncs your notes with Apple Notes, creates new notes in the iCloud Notes folder, and can import an existing note when you choose it.</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
     <key>NSSpeechRecognitionUsageDescription</key>
     <string>Dopamine transcribes your voice locally into your notes.</string>
     <key>NSMicrophoneUsageDescription</key>
