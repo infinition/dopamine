@@ -22,6 +22,7 @@ final class EdgePanelController {
     private var wasDrawerOpen = false
     private var pointerInside = false
     private var closeWorkItem: DispatchWorkItem?
+    private var closeGeneration: Int = 0
     private var revealWorkItem: DispatchWorkItem?
     private var mouseMonitors: [Any] = []
 
@@ -104,6 +105,7 @@ final class EdgePanelController {
     }
 
     private func cancelCloseWorkItem() {
+        closeGeneration &+= 1
         closeWorkItem?.cancel()
         closeWorkItem = nil
     }
@@ -126,8 +128,7 @@ final class EdgePanelController {
 
     /// Reinitialise le survol et replace le panneau apres un changement de bord.
     func edgeDidChange() {
-        closeWorkItem?.cancel()
-        closeWorkItem = nil
+        cancelCloseWorkItem()
         revealWorkItem?.cancel()
         revealWorkItem = nil
         store.cancelTabPull()
@@ -242,7 +243,7 @@ final class EdgePanelController {
     // MARK: - Pointer tracking
 
     private func installMouseMonitors() {
-        let mask: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged]
+        let mask: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged, .leftMouseDown, .rightMouseDown, .otherMouseDown]
         if let global = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: { [weak self] _ in
             self?.refreshHoverState()
         }) {
@@ -295,20 +296,21 @@ final class EdgePanelController {
         return drawerOpen ? max(0.35, clamped) : clamped
     }
 
-    private func refreshHoverState() {
-        let location = NSEvent.mouseLocation
-        let inside: Bool
+    private func pointerIsInside(_ location: NSPoint) -> Bool {
         if store.isDrawerOpen {
             if store.isTransientPopupOpen {
-                inside = true
-            } else {
-                inside = (hoverFrame()?.contains(location) ?? false) || edgeTriggerContains(location)
+                return true
             }
-        } else if pointerInside && store.isRailHovered {
-            inside = (hoverFrame()?.contains(location) ?? false) || edgeTriggerContains(location)
-        } else {
-            inside = edgeTriggerContains(location)
+            return (hoverFrame()?.contains(location) ?? false) || edgeTriggerContains(location)
         }
+        if store.isRailHovered {
+            return (hoverFrame()?.contains(location) ?? false) || edgeTriggerContains(location)
+        }
+        return edgeTriggerContains(location)
+    }
+
+    private func refreshHoverState() {
+        let inside = pointerIsInside(NSEvent.mouseLocation)
         if inside {
             cancelCloseWorkItem()
         }
@@ -345,15 +347,21 @@ final class EdgePanelController {
     }
 
     private func scheduleClose() {
-        closeWorkItem?.cancel()
-        closeWorkItem = nil
+        cancelCloseWorkItem()
         guard store.isDrawerOpen || store.isRailHovered else { return }
         let delay = Self.closeDelay(
             drawerOpen: store.isDrawerOpen,
             configured: store.settings.edgeHideDelay
         )
+        closeGeneration &+= 1
+        let generation = closeGeneration
         let item = DispatchWorkItem { [weak self] in
-            guard let self, !self.pointerInside else { return }
+            guard let self, self.closeGeneration == generation else { return }
+            guard !self.pointerIsInside(NSEvent.mouseLocation) else {
+                self.pointerInside = true
+                self.closeWorkItem = nil
+                return
+            }
             self.closeWorkItem = nil
             if self.store.isRailHovered {
                 withAnimation(.spring(response: 0.22, dampingFraction: 0.86)) {
