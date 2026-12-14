@@ -90,6 +90,7 @@
   "format.strikethrough": "Barré (Cmd+Maj+X)",
   "format.bullet_list": "Liste à puces",
   "format.numbered_list": "Liste numérotée",
+  "format.checklist": "Liste à cocher",
   "format.align_left": "Aligner à gauche",
   "format.align_center": "Centrer",
   "format.align_right": "Aligner à droite",

@@ -406,6 +406,7 @@ struct StickyDrawerView: View {
 
             formatButton("list.bullet", helpKey: "format.bullet_list") { editor.toggleBulletList() }
             formatButton("list.number", helpKey: "format.numbered_list") { editor.toggleNumberedList() }
+            formatButton("checklist", helpKey: "format.checklist") { editor.toggleChecklist() }
 
             Divider()
                 .frame(height: 14)

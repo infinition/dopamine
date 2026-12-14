@@ -4,11 +4,13 @@ import AppKit
 enum RichListStyle {
     case bullet
     case numbered
+    case checklist
 
     var markerFormat: NSTextList.MarkerFormat {
         switch self {
         case .bullet: return .disc
         case .numbered: return .decimal
+        case .checklist: return .box
         }
     }
 }
@@ -21,6 +23,14 @@ enum RichListSupport {
         let style: RichListStyle
         let length: Int
         let number: Int?
+        let isChecked: Bool
+
+        init(style: RichListStyle, length: Int, number: Int?, isChecked: Bool = false) {
+            self.style = style
+            self.length = length
+            self.number = number
+            self.isChecked = isChecked
+        }
     }
 
     struct Paragraph {
@@ -31,22 +41,31 @@ enum RichListSupport {
     }
 
     static let bulletMarker = "\u{2022}\t"
+    static let uncheckedMarker = "\u{2610}\t"
+    static let checkedMarker = "\u{2611}\t"
     static let firstLineIndent: CGFloat = 12
     static let textIndent: CGFloat = 36
 
-    static func markerString(for style: RichListStyle, number: Int) -> String {
+    static func markerString(for style: RichListStyle, number: Int, checked: Bool = false) -> String {
         switch style {
         case .bullet: return bulletMarker
         case .numbered: return "\(number).\t"
+        case .checklist: return checked ? checkedMarker : uncheckedMarker
         }
     }
 
     static func marker(in string: NSString, paragraphStart: Int, contentsEnd: Int) -> Marker? {
         guard contentsEnd > paragraphStart else { return nil }
-        if contentsEnd - paragraphStart >= 2,
-           string.character(at: paragraphStart) == 0x2022,
-           string.character(at: paragraphStart + 1) == 0x09 {
-            return Marker(style: .bullet, length: 2, number: nil)
+        if contentsEnd - paragraphStart >= 2 {
+            let first = string.character(at: paragraphStart)
+            if (first == 0x2610 || first == 0x2611),
+               string.character(at: paragraphStart + 1) == 0x09 {
+                return Marker(style: .checklist, length: 2, number: nil, isChecked: first == 0x2611)
+            }
+            if first == 0x2022,
+               string.character(at: paragraphStart + 1) == 0x09 {
+                return Marker(style: .bullet, length: 2, number: nil)
+            }
         }
         var cursor = paragraphStart
         while cursor < contentsEnd {
@@ -72,6 +91,7 @@ enum RichListSupport {
         switch list.markerFormat {
         case .disc: return .bullet
         case .decimal: return .numbered
+        case .box, .check: return .checklist
         default: return nil
         }
     }
@@ -213,9 +233,10 @@ enum RichListSupport {
             if paragraph.marker != nil {
                 edits.append((index, nil, 0, legacy))
             } else {
-                let markerText = legacy == .numbered
-                    ? markerString(for: .numbered, number: max(1, numberedCounter))
-                    : bulletMarker
+                let markerText = markerString(
+                    for: legacy,
+                    number: max(1, numberedCounter)
+                )
                 let stripLength = legacyPrefixLength(
                     in: string,
                     paragraphStart: paragraph.range.location,
@@ -289,6 +310,11 @@ final class RichTextController {
         focus()
     }
 
+    func toggleChecklist() {
+        textView?.toggleList(.checklist)
+        focus()
+    }
+
     func align(_ alignment: NSTextAlignment) {
         textView?.setAlignment(alignment)
         focus()
@@ -340,7 +366,64 @@ final class RichTextView: NSTextView {
             NSWorkspace.shared.open(url)
             return
         }
+        if let paragraphStart = checklistMarkerStart(at: event) {
+            window?.makeFirstResponder(self)
+            toggleChecklistMarker(at: paragraphStart)
+            return
+        }
         super.mouseDown(with: event)
+    }
+
+    private func checklistMarkerStart(at event: NSEvent) -> Int? {
+        guard let layoutManager, let textContainer, let storage = textStorage, storage.length > 0 else {
+            return nil
+        }
+        let point = convert(event.locationInWindow, from: nil)
+        let containerPoint = CGPoint(x: point.x - textContainerOrigin.x, y: point.y - textContainerOrigin.y)
+        var fraction: CGFloat = 0
+        let glyphIndex = layoutManager.glyphIndex(
+            for: containerPoint,
+            in: textContainer,
+            fractionOfDistanceThroughGlyph: &fraction
+        )
+        guard glyphIndex < layoutManager.numberOfGlyphs else { return nil }
+        let glyphRect = layoutManager.boundingRect(
+            forGlyphRange: NSRange(location: glyphIndex, length: 1),
+            in: textContainer
+        )
+        guard glyphRect.insetBy(dx: -2, dy: -2).contains(containerPoint) else { return nil }
+        let charIndex = layoutManager.characterIndexForGlyph(at: glyphIndex)
+        let string = storage.string as NSString
+        guard charIndex < string.length else { return nil }
+        var start = 0
+        var end = 0
+        var contentsEnd = 0
+        string.getParagraphStart(&start, end: &end, contentsEnd: &contentsEnd, for: NSRange(location: charIndex, length: 0))
+        guard charIndex == start else { return nil }
+        guard let marker = RichListSupport.marker(in: string, paragraphStart: start, contentsEnd: contentsEnd),
+              marker.style == .checklist else { return nil }
+        return start
+    }
+
+    func toggleChecklistMarker(at paragraphStart: Int) {
+        guard let storage = textStorage else { return }
+        let string = storage.string as NSString
+        guard paragraphStart >= 0, paragraphStart < string.length else { return }
+        var start = 0
+        var end = 0
+        var contentsEnd = 0
+        string.getParagraphStart(&start, end: &end, contentsEnd: &contentsEnd, for: NSRange(location: paragraphStart, length: 0))
+        guard start == paragraphStart,
+              let marker = RichListSupport.marker(in: string, paragraphStart: start, contentsEnd: contentsEnd),
+              marker.style == .checklist else { return }
+        let replacement = marker.isChecked ? RichListSupport.uncheckedMarker : RichListSupport.checkedMarker
+        let markerRange = NSRange(location: start, length: marker.length)
+        let attributes = storage.attributes(at: start, effectiveRange: nil)
+        guard shouldChangeText(in: markerRange, replacementString: replacement) else { return }
+        storage.replaceCharacters(in: markerRange, with: NSAttributedString(string: replacement, attributes: attributes))
+        didChangeText()
+        layoutManager?.invalidateDisplay(forCharacterRange: markerRange)
+        needsDisplay = true
     }
 
     private func currentFont(at index: Int) -> NSFont {
@@ -446,13 +529,17 @@ final class RichTextView: NSTextView {
 
         var newMarkers: [String?] = []
         var number = 1
-        for _ in paragraphs {
+        for paragraph in paragraphs {
             if convertToList {
-                if style == .bullet {
+                switch style {
+                case .bullet:
                     newMarkers.append(RichListSupport.bulletMarker)
-                } else {
+                case .numbered:
                     newMarkers.append(RichListSupport.markerString(for: .numbered, number: number))
                     number += 1
+                case .checklist:
+                    let wasChecked = paragraph.marker?.style == .checklist && paragraph.marker?.isChecked == true
+                    newMarkers.append(RichListSupport.markerString(for: .checklist, number: 1, checked: wasChecked))
                 }
             } else {
                 newMarkers.append(nil)
@@ -616,10 +703,15 @@ final class RichTextView: NSTextView {
             return true
         }
 
-        let nextNumber = (marker.number ?? 1) + 1
-        let nextMarker = marker.style == .bullet
-            ? RichListSupport.bulletMarker
-            : RichListSupport.markerString(for: .numbered, number: nextNumber)
+        let nextMarker: String
+        switch marker.style {
+        case .bullet:
+            nextMarker = RichListSupport.bulletMarker
+        case .numbered:
+            nextMarker = RichListSupport.markerString(for: .numbered, number: (marker.number ?? 1) + 1)
+        case .checklist:
+            nextMarker = RichListSupport.uncheckedMarker
+        }
         let insertion = "\n" + nextMarker
         guard let storage = textStorage else { return false }
         let selected = selectedRange()

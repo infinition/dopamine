@@ -136,6 +136,52 @@ final class ModelAndEditorTests: XCTestCase {
         XCTAssertEqual(textView.string, "1.\tFirst\nPlain")
     }
 
+    func testChecklistFormattingToggleAndReturn() {
+        let textView = RichTextView(frame: NSRect(x: 0, y: 0, width: 240, height: 120))
+        textView.toggleList(.checklist)
+        XCTAssertEqual(textView.string, RichListSupport.uncheckedMarker)
+        XCTAssertEqual(textView.selectedRange().location, RichListSupport.uncheckedMarker.utf16.count)
+        textView.insertText("Task", replacementRange: textView.selectedRange())
+        XCTAssertEqual(textView.string, RichListSupport.uncheckedMarker + "Task")
+
+        textView.toggleChecklistMarker(at: 0)
+        XCTAssertEqual(textView.string, RichListSupport.checkedMarker + "Task")
+
+        func pressReturn() {
+            guard let event = NSEvent.keyEvent(
+                with: .keyDown,
+                location: .zero,
+                modifierFlags: [],
+                timestamp: 0,
+                windowNumber: 0,
+                context: nil,
+                characters: "\r",
+                charactersIgnoringModifiers: "\r",
+                isARepeat: false,
+                keyCode: 36
+            ) else { return }
+            textView.keyDown(with: event)
+        }
+
+        textView.setSelectedRange(NSRange(location: (textView.string as NSString).length, length: 0))
+        pressReturn()
+        XCTAssertEqual(textView.string, RichListSupport.checkedMarker + "Task\n" + RichListSupport.uncheckedMarker)
+        pressReturn()
+        XCTAssertEqual(textView.string, RichListSupport.checkedMarker + "Task\n")
+
+        textView.string = "First\nSecond"
+        textView.setSelectedRange(NSRange(location: 0, length: (textView.string as NSString).length))
+        textView.toggleList(.checklist)
+        XCTAssertEqual(textView.string, RichListSupport.uncheckedMarker + "First\n" + RichListSupport.uncheckedMarker + "Second")
+        let checklistStyle = textView.textStorage?.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle
+        XCTAssertTrue(checklistStyle?.textLists.isEmpty ?? false)
+        XCTAssertEqual(checklistStyle?.headIndent, RichListSupport.textIndent)
+
+        textView.setSelectedRange(NSRange(location: 0, length: (textView.string as NSString).length))
+        textView.toggleList(.checklist)
+        XCTAssertEqual(textView.string, "First\nSecond")
+    }
+
     func testListBackspaceRemovesMarker() {
         let textView = RichTextView(frame: NSRect(x: 0, y: 0, width: 240, height: 120))
         textView.string = ""

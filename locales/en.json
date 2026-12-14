@@ -90,6 +90,7 @@
   "format.strikethrough": "Strikethrough (Cmd+Shift+X)",
   "format.bullet_list": "Bulleted list",
   "format.numbered_list": "Numbered list",
+  "format.checklist": "Checklist",
   "format.align_left": "Align left",
   "format.align_center": "Center",
   "format.align_right": "Align right",
