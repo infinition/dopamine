@@ -2,10 +2,21 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleDisplayName</key>
+    <string>Dopamine</string>
     <key>CFBundleExecutable</key>
     <string>Dopamine</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
-    <string>fr.0xid.dopamine</string>
+    <string>com.infinition.Dopamine</string>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>en</string>
+        <string>fr</string>
+    </array>
     <key>CFBundleName</key>
     <string>Dopamine</string>
     <key>CFBundlePackageType</key>
@@ -18,13 +29,15 @@
     <string>14.0</string>
     <key>LSUIElement</key>
     <true/>
+    <key>NSHumanReadableCopyright</key>
+    <string>Copyright (c) 2026 infinition</string>
     <key>NSRemindersFullAccessUsageDescription</key>
-    <string>Dopamine synchronise tes taches et echeances avec ta liste Apple Rappels.</string>
+    <string>Dopamine syncs your tasks and due dates with your Apple Reminders list.</string>
     <key>NSAppleEventsUsageDescription</key>
-    <string>Dopamine synchronise tes notes avec le dossier Dopamine dans Apple Notes.</string>
+    <string>Dopamine syncs your notes with the Dopamine folder in Apple Notes.</string>
     <key>NSSpeechRecognitionUsageDescription</key>
-    <string>Dopamine transcrit ta voix en local directement dans tes notes.</string>
+    <string>Dopamine transcribes your voice locally into your notes.</string>
     <key>NSMicrophoneUsageDescription</key>
-    <string>Dopamine utilise le micro uniquement pendant la dictee locale.</string>
+    <string>Dopamine uses the microphone only during local dictation.</string>
 </dict>
 </plist>
