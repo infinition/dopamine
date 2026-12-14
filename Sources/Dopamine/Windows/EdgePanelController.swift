@@ -85,9 +85,6 @@ final class EdgePanelController {
             onLayoutNeedUpdate: { [weak self] in
                 self?.layoutDidChange()
             },
-            onSnapToNearestEdge: { [weak self] in
-                self?.snapToNearestEdgeFromMouse()
-            },
             onOpenSearch: openSearchWindow
         )
         let hosting = NSHostingView(rootView: rootView)
@@ -105,22 +102,6 @@ final class EdgePanelController {
             panel.makeKey()
         }
         reposition(animated: true)
-    }
-
-    /// Detecte le bord d'ecran le plus proche du curseur lors d'un glisser-deposer du rail.
-    func snapToNearestEdgeFromMouse() {
-        guard let screen = screenContainingMouse() ?? NSScreen.main ?? NSScreen.screens.first else { return }
-        let loc = NSEvent.mouseLocation
-        let f = screen.visibleFrame
-
-        let distLeft = abs(loc.x - f.minX)
-        let distRight = abs(f.maxX - loc.x)
-        let newEdge: ScreenEdge = distLeft <= distRight ? .left : .right
-
-        if store.settings.edge != newEdge {
-            store.setEdge(newEdge)
-            edgeDidChange()
-        }
     }
 
     /// Reinitialise le survol et replace le panneau apres un changement de bord.
@@ -159,7 +140,7 @@ final class EdgePanelController {
                 return NSSize(width: openVerticalWidth, height: openPanelHeight)
             }
             let rows = count * 34 + max(count - 1, 0) * 6
-            let height = max(96, 24 + 6 + rows + 6 + 34 + 16)
+            let height = max(96, rows + 6 + 34 + 16)
             return NSSize(width: hoverRailWidth, height: height)
         } else {
             if open {

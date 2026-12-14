@@ -47,7 +47,6 @@ struct EdgeTabShape: Shape {
 struct EdgeOverlayContainer: View {
     @Bindable var store: DopamineStore
     var onLayoutNeedUpdate: () -> Void
-    var onSnapToNearestEdge: () -> Void
     var onOpenSearch: () -> Void
 
     private var showsDrawer: Bool {
@@ -87,9 +86,9 @@ struct EdgeOverlayContainer: View {
                 if showsDrawer {
                     Spacer(minLength: 0)
                 }
-                EdgeTabsRail(store: store, onSnapToNearestEdge: onSnapToNearestEdge)
+                EdgeTabsRail(store: store)
             } else {
-                EdgeTabsRail(store: store, onSnapToNearestEdge: onSnapToNearestEdge)
+                EdgeTabsRail(store: store)
                 if showsDrawer, let note = store.selectedNote {
                     StickyDrawerView(store: store, note: note, onOpenSearch: onOpenSearch)
                         .transition(.move(edge: .leading).combined(with: .opacity))
@@ -111,9 +110,9 @@ struct EdgeOverlayContainer: View {
                     StickyDrawerView(store: store, note: note, onOpenSearch: onOpenSearch)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
-                EdgeTabsRail(store: store, onSnapToNearestEdge: onSnapToNearestEdge)
+                EdgeTabsRail(store: store)
             } else {
-                EdgeTabsRail(store: store, onSnapToNearestEdge: onSnapToNearestEdge)
+                EdgeTabsRail(store: store)
                 if showsDrawer, let note = store.selectedNote {
                     StickyDrawerView(store: store, note: note, onOpenSearch: onOpenSearch)
                         .transition(.move(edge: .top).combined(with: .opacity))
@@ -127,7 +126,6 @@ struct EdgeOverlayContainer: View {
 
 struct EdgeTabsRail: View {
     @Bindable var store: DopamineStore
-    var onSnapToNearestEdge: () -> Void
 
     @State private var pulsePhase: Bool = false
 
@@ -171,10 +169,6 @@ struct EdgeTabsRail: View {
 
     private var verticalRail: some View {
         VStack(alignment: edge == .right ? .trailing : .leading, spacing: 6) {
-            if store.isRailHovered {
-                dragHandle
-                    .transition(.opacity)
-            }
             ForEach(store.activeNotes) { note in
                 noteTab(note)
             }
@@ -187,10 +181,6 @@ struct EdgeTabsRail: View {
 
     private var horizontalRail: some View {
         HStack(alignment: edge == .top ? .top : .bottom, spacing: 6) {
-            if store.isRailHovered {
-                dragHandle
-                    .transition(.opacity)
-            }
             ForEach(store.activeNotes) { note in
                 noteTab(note)
             }
@@ -199,20 +189,6 @@ struct EdgeTabsRail: View {
                     .transition(.opacity)
             }
         }
-    }
-
-    private var dragHandle: some View {
-        Image(systemName: "line.3.horizontal")
-            .font(.system(size: 10, weight: .semibold))
-            .foregroundStyle(.white.opacity(0.55))
-            .frame(width: 24, height: 24)
-            .background(Circle().fill(Color(white: 0.15, opacity: 0.92)))
-            .overlay(Circle().stroke(Color.white.opacity(0.10), lineWidth: 1))
-            .help(tr("rail.drag_help"))
-            .gesture(
-                DragGesture(minimumDistance: 12)
-                    .onEnded { _ in onSnapToNearestEdge() }
-            )
     }
 
     private func noteTabSize(showLabel: Bool, eased: CGFloat) -> CGSize {

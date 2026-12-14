@@ -37,7 +37,7 @@ Data stays on the Mac in an AES-256-GCM vault whose key lives in the macOS Keych
 - **Hidden edge tabs**: the panel is a transparent non-activating window at rest, with no visible tab or rail. Moving the cursor to the chosen screen edge reveals the note tabs; moving away hides them again. The panel follows every Space and full-screen app.
 - **Configurable edge reveal delay**: a settings slider adjusts the delay between touching the screen edge and showing the tabs from 0 to 5 seconds (`0` reveals immediately). Leaving the edge before the delay cancels the reveal.
 - **Progressive pull interaction**: hovering the edge shows the labels without opening the note. Holding on a selected tab pulls the drawer open smoothly until the note appears. Clicking a tab opens it directly, and an exit cancels the pull.
-- **Left or right side**: choose the side from Settings, the status menu, or by dragging the rail handle. The choice is persisted and normalized to a vertical edge.
+- **Left or right side**: choose the side from Settings or the status menu. The choice is persisted and normalized to a vertical edge.
 - **Rich text editor**: bold, italic, underline, strikethrough, bulleted and numbered lists, paragraph alignment, clickable links, and RTF persistence. Keyboard shortcuts cover `Cmd + B`, `I`, `U`, and `Shift + X`.
 - **Spelling and grammar**: continuous spell checking, grammar checking, automatic spelling correction, and automatic language identification for mixed English and French notes.
 - **Tasks and Apple Reminders**: due dates, low/medium/high priority flags, inline task entry, completion sync, and a dedicated `Dopamine` list through EventKit with event-driven updates and priority mapping.
@@ -63,7 +63,6 @@ Data stays on the Mac in an AES-256-GCM vault whose key lives in the macOS Keych
 | New note | `Option + N` |
 | Bold / italic / underline | `Cmd + B` / `I` / `U` |
 | Strikethrough | `Cmd + Shift + X` |
-| Move the rail to the other side | Drag the rail handle |
 | Reveal tabs and pull a note | Move to the screen edge, then hold on a tab |
 
 Global shortcuts use Carbon hot keys and do not require Accessibility permission.
@@ -147,7 +146,7 @@ Les données restent sur le Mac dans un coffre AES-256-GCM dont la clé est stoc
 - **Languettes masquées au repos** : le panneau est une fenêtre transparente non activante au repos, sans languette ni rail visible. Approcher le curseur du bord choisi révèle les languettes ; s'éloigner les masque à nouveau. Le panneau suit tous les Spaces et les apps en plein écran.
 - **Délai d'apparition réglable** : un curseur dans les Réglages ajuste le délai entre le contact avec le bord de l'écran et l'affichage des languettes, de 0 à 5 secondes (`0` affiche immédiatement). Quitter le bord avant la fin du délai annule l'apparition.
 - **Tirage progressif** : survoler le bord affiche les libellés sans ouvrir la note. Maintenir sur une languette tire le tiroir progressivement jusqu'à révéler la note. Cliquer sur une languette l'ouvre directement, et sortir annule le tirage.
-- **Côté gauche ou droit** : choisir le côté dans les Réglages, le menu de la barre des menus ou en glissant la poignée du rail. Le choix est conservé et normalisé sur un bord vertical.
+- **Côté gauche ou droit** : choisir le côté dans les Réglages ou le menu de la barre des menus. Le choix est conservé et normalisé sur un bord vertical.
 - **Éditeur de texte riche** : gras, italique, souligné, barré, listes à puces et numérotées, alignement des paragraphes, liens cliquables et persistance RTF. Raccourcis `Cmd + B`, `I`, `U` et `Shift + X`.
 - **Orthographe et grammaire** : vérification continue de l'orthographe et de la grammaire, correction orthographique automatique et identification automatique de la langue pour les notes mêlant français et anglais.
 - **Tâches et Apple Rappels** : échéances, priorité faible, moyenne ou haute, ajout en ligne, synchronisation de l'état terminé et liste dédiée `Dopamine` via EventKit avec mises à jour événementielles et correspondance des priorités.
@@ -173,7 +172,6 @@ Les données restent sur le Mac dans un coffre AES-256-GCM dont la clé est stoc
 | Nouvelle note | `Option + N` |
 | Gras / italique / souligné | `Cmd + B` / `I` / `U` |
 | Barré | `Cmd + Shift + X` |
-| Déplacer le rail de l'autre côté | Glisser la poignée du rail |
 | Afficher les languettes et tirer une note | Approcher le bord de l'écran, puis maintenir sur une languette |
 
 Les raccourcis globaux utilisent les hot keys Carbon et ne demandent pas la permission Accessibilité.

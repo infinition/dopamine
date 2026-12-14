@@ -215,7 +215,6 @@ struct SearchWindowView: View {
             }
             Section(tr("shortcuts.editor.section")) {
                 LabeledContent(tr("shortcuts.formatting"), value: tr("shortcut.format"))
-                LabeledContent(tr("shortcuts.move_rail"), value: tr("shortcuts.move_rail_value"))
             }
         }
         .formStyle(.grouped)
