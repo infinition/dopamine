@@ -641,7 +641,7 @@ final class DopamineStore {
                 let interval: Double = notesRunning ? 25 : 300
                 try? await Task.sleep(for: .seconds(interval))
                 guard !Task.isCancelled, !self.isSystemAsleep, self.settings.syncAppleNotes else { continue }
-                for note in self.activeNotes {
+                for note in self.notes where note.appleNoteID != nil {
                     await self.pullSingleAppleNote(id: note.id)
                 }
             }
@@ -684,32 +684,40 @@ final class DopamineStore {
         let baseBodyHash = note.lastSyncedBodyHash
         let baseTitleHash = note.lastSyncedTitleHash
 
-        if let appleID = note.appleNoteID, !force {
-            if let remoteText = await notesSync.fetchPlainText(noteID: appleID) {
-                let remoteBodyHash = Self.hash(remoteText)
-                if remoteBodyHash == localBodyHash {
-                    if localTitleHash == baseTitleHash {
-                        if baseBodyHash != remoteBodyHash,
-                           let currentIdx = notes.firstIndex(where: { $0.id == id }) {
+        if let appleID = note.appleNoteID {
+            switch await notesSync.fetchPlainTextStatus(noteID: appleID) {
+            case .notFound:
+                deleteNote(id)
+                return
+            case .failed:
+                return
+            case .found(let remoteText):
+                if !force {
+                    let remoteBodyHash = Self.hash(remoteText)
+                    if remoteBodyHash == localBodyHash {
+                        if localTitleHash == baseTitleHash {
+                            if baseBodyHash != remoteBodyHash,
+                               let currentIdx = notes.firstIndex(where: { $0.id == id }) {
+                                notes[currentIdx].lastSyncedBodyHash = remoteBodyHash
+                                persist()
+                            }
+                            return
+                        }
+                    } else if localBodyHash == baseBodyHash {
+                        if let currentIdx = notes.firstIndex(where: { $0.id == id }) {
+                            notes[currentIdx].body = remoteText
+                            notes[currentIdx].rtfData = nil
                             notes[currentIdx].lastSyncedBodyHash = remoteBodyHash
                             persist()
                         }
                         return
+                    } else if remoteBodyHash != baseBodyHash {
+                        if let currentIdx = notes.firstIndex(where: { $0.id == id }) {
+                            notes[currentIdx].conflict = SyncConflict(remoteBody: remoteText)
+                            persist()
+                        }
+                        return
                     }
-                } else if localBodyHash == baseBodyHash {
-                    if let currentIdx = notes.firstIndex(where: { $0.id == id }) {
-                        notes[currentIdx].body = remoteText
-                        notes[currentIdx].rtfData = nil
-                        notes[currentIdx].lastSyncedBodyHash = remoteBodyHash
-                        persist()
-                    }
-                    return
-                } else if remoteBodyHash != baseBodyHash {
-                    if let currentIdx = notes.firstIndex(where: { $0.id == id }) {
-                        notes[currentIdx].conflict = SyncConflict(remoteBody: remoteText)
-                        persist()
-                    }
-                    return
                 }
             }
         }
@@ -728,24 +736,34 @@ final class DopamineStore {
     @MainActor
     private func pullSingleAppleNote(id: UUID) async {
         guard let idx = notes.firstIndex(where: { $0.id == id }),
-              let appleID = notes[idx].appleNoteID,
-              let remoteText = await notesSync.fetchPlainText(noteID: appleID) else { return }
+              let appleID = notes[idx].appleNoteID else { return }
 
-        let remoteHash = Self.hash(remoteText)
-        let localHash = Self.hash(notes[idx].body)
-        let baseHash = notes[idx].lastSyncedBodyHash
+        let status = await notesSync.fetchPlainTextStatus(noteID: appleID)
+        switch status {
+        case .notFound:
+            deleteNote(id)
+            return
+        case .failed:
+            return
+        case .found(let remoteText):
+            guard let currentIdx = notes.firstIndex(where: { $0.id == id }),
+                  notes[currentIdx].appleNoteID == appleID else { return }
+            let remoteHash = Self.hash(remoteText)
+            let localHash = Self.hash(notes[currentIdx].body)
+            let baseHash = notes[currentIdx].lastSyncedBodyHash
 
-        if remoteHash == localHash { return }
-        if baseHash == nil || baseHash == localHash {
-            notes[idx].body = remoteText
-            notes[idx].rtfData = nil
-            notes[idx].lastSyncedBodyHash = remoteHash
-            persist()
-        } else if baseHash == remoteHash {
-            scheduleNotesPush(for: id)
-        } else {
-            notes[idx].conflict = SyncConflict(remoteBody: remoteText)
-            persist()
+            if remoteHash == localHash { return }
+            if baseHash == nil || baseHash == localHash {
+                notes[currentIdx].body = remoteText
+                notes[currentIdx].rtfData = nil
+                notes[currentIdx].lastSyncedBodyHash = remoteHash
+                persist()
+            } else if baseHash == remoteHash {
+                scheduleNotesPush(for: id)
+            } else {
+                notes[currentIdx].conflict = SyncConflict(remoteBody: remoteText)
+                persist()
+            }
         }
     }
 

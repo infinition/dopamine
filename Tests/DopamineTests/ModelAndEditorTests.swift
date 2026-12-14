@@ -310,4 +310,19 @@ final class ModelAndEditorTests: XCTestCase {
         XCTAssertEqual(missingTitle.title, "Heading")
         XCTAssertEqual(missingTitle.body, "Details")
     }
+
+    func testAppleNotesDeletedFolderDetection() {
+        XCTAssertTrue(AppleNotesSync.isDeletedFolderName("Recently Deleted"))
+        XCTAssertTrue(AppleNotesSync.isDeletedFolderName("Récemment supprimé"))
+        XCTAssertTrue(AppleNotesSync.isDeletedFolderName("Récemment supprimées"))
+        XCTAssertTrue(AppleNotesSync.isDeletedFolderName("Corbeille"))
+        XCTAssertFalse(AppleNotesSync.isDeletedFolderName("Notes"))
+        XCTAssertFalse(AppleNotesSync.isDeletedFolderName("Dopamine"))
+        XCTAssertFalse(AppleNotesSync.isDeletedFolderName("Travail"))
+
+        let envelope = AppleNotesSync.parseNoteEnvelope("FOUND\nNotes\nTitle\nBody\n")
+        XCTAssertEqual(envelope?.folder, "Notes")
+        XCTAssertEqual(envelope?.text, "Title\nBody\n")
+        XCTAssertNil(AppleNotesSync.parseNoteEnvelope("MISSING"))
+    }
 }

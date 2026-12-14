@@ -62,7 +62,7 @@
   "settings.general.language.english": "English",
   "settings.general.language.french": "Français",
   "settings.sync.section": "Synchro iPhone sans app iOS",
-  "settings.sync.notes": "Synchroniser les textes avec Apple Notes (dossier Dopamine)",
+  "settings.sync.notes": "Synchroniser les textes avec Apple Notes (dossier Notes iCloud)",
   "settings.sync.reminders": "Synchroniser les tâches et rappels avec Apple Rappels (liste Dopamine)",
   "settings.sync.privacy_section": "Confidentialité et batterie",
   "settings.sync.privacy_text": "Stockage local chiffré AES-256-GCM (clé dans le Trousseau macOS). Synchro Rappels 100% événementielle (zéro polling).",

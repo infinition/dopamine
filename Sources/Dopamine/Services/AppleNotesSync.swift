@@ -10,7 +10,24 @@ struct AppleNoteSummary: Identifiable, Equatable, Sendable {
 }
 
 actor AppleNotesSync {
-    private let folderName = "Dopamine"
+    enum NoteTextStatus: Sendable {
+        case found(String)
+        case notFound
+        case failed
+    }
+
+    static let rootFolderName = "Notes"
+    static let rootAccountName = "iCloud"
+
+    static func isDeletedFolderName(_ name: String) -> Bool {
+        let normalized = name
+            .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+            .lowercased()
+        if normalized.contains("recently deleted") || normalized.contains("corbeille") || normalized.contains("trash") {
+            return true
+        }
+        return normalized.contains("recemment") && normalized.contains("supprim")
+    }
 
     static func sha256(_ text: String) -> String {
         let digest = SHA256.hash(data: Data(text.utf8))
@@ -52,10 +69,9 @@ actor AppleNotesSync {
     func pushNote(title: String, body: String, existingID: String?) async -> String? {
         let script = """
         on run argv
-            set targetFolderName to item 1 of argv
-            set noteTitle to item 2 of argv
-            set noteBody to item 3 of argv
-            set targetID to item 4 of argv
+            set noteTitle to item 1 of argv
+            set noteBody to item 2 of argv
+            set targetID to item 3 of argv
             set htmlBody to "<h1>" & noteTitle & "</h1><br>" & noteBody
 
             tell application "Notes"
@@ -67,15 +83,10 @@ actor AppleNotesSync {
 
                 set targetFolder to missing value
                 try
-                    set targetFolder to folder targetFolderName of account "iCloud"
+                    set targetFolder to folder "\(Self.rootFolderName)" of account "\(Self.rootAccountName)"
                 end try
                 if targetFolder is missing value then
-                    try
-                        set targetFolder to folder targetFolderName
-                    end try
-                end if
-                if targetFolder is missing value then
-                    set targetFolder to make new folder with properties {name:targetFolderName}
+                    error "iCloud Notes root folder not found"
                 end if
 
                 set createdNote to make new note at targetFolder with properties {body:htmlBody}
@@ -86,24 +97,59 @@ actor AppleNotesSync {
         let htmlTitle = Self.escapeHTML(title)
         let htmlBody = Self.escapeHTML(body).replacingOccurrences(of: "\n", with: "<br>")
 
-        let output = runOSAScript(script, args: [folderName, htmlTitle, htmlBody, existingID ?? ""])
+        let output = runOSAScript(script, args: [htmlTitle, htmlBody, existingID ?? ""])
         return output?.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     func fetchPlainText(noteID: String) async -> String? {
+        if case .found(let text) = await fetchPlainTextStatus(noteID: noteID) {
+            return text
+        }
+        return nil
+    }
+
+    func fetchPlainTextStatus(noteID: String) async -> NoteTextStatus {
         let script = """
         on run argv
             set targetID to item 1 of argv
             tell application "Notes"
-                set n to note id targetID
-                return plaintext of n
+                try
+                    set n to note id targetID
+                on error
+                    return "MISSING"
+                end try
+                set noteFolder to ""
+                try
+                    set folderRef to container of n
+                    set noteFolder to name of folderRef
+                end try
+                return "FOUND" & linefeed & noteFolder & linefeed & (plaintext of n)
             end tell
         end run
         """
-        guard let raw = runOSAScript(script, args: [noteID]) else { return nil }
-        let lines = raw.components(separatedBy: .newlines)
-        guard lines.count > 1 else { return "" }
-        return lines.dropFirst().joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let raw = runOSAScript(script, args: [noteID]) else { return .failed }
+        if raw.trimmingCharacters(in: .whitespacesAndNewlines) == "MISSING" {
+            return .notFound
+        }
+        guard let envelope = Self.parseNoteEnvelope(raw) else { return .failed }
+        if Self.isDeletedFolderName(envelope.folder) {
+            return .notFound
+        }
+        let lines = envelope.text.components(separatedBy: .newlines)
+        guard lines.count > 1 else { return .found("") }
+        return .found(lines.dropFirst().joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    static func parseNoteEnvelope(_ raw: String) -> (folder: String, text: String)? {
+        let prefix = "FOUND\n"
+        guard raw.hasPrefix(prefix) else { return nil }
+        let rest = String(raw.dropFirst(prefix.count))
+        guard let newline = rest.firstIndex(of: "\n") else {
+            return (rest, "")
+        }
+        let folder = String(rest[..<newline])
+        let text = String(rest[rest.index(after: newline)...])
+        return (folder, text)
     }
 
     func listNotes(limit: Int = 1000) async -> [AppleNoteSummary]? {
@@ -138,6 +184,7 @@ actor AppleNotesSync {
             guard let id = parts.first, !id.isEmpty else { continue }
             let title = parts.count > 1 ? parts[1] : ""
             let folder = parts.count > 2 ? parts[2] : ""
+            guard !Self.isDeletedFolderName(folder) else { continue }
             result.append(AppleNoteSummary(id: id, title: title, folder: folder))
         }
         return result
@@ -148,12 +195,24 @@ actor AppleNotesSync {
         on run argv
             set targetID to item 1 of argv
             tell application "Notes"
-                set n to note id targetID
-                return plaintext of n
+                try
+                    set n to note id targetID
+                on error
+                    return "MISSING"
+                end try
+                set noteFolder to ""
+                try
+                    set folderRef to container of n
+                    set noteFolder to name of folderRef
+                end try
+                return "FOUND" & linefeed & noteFolder & linefeed & (plaintext of n)
             end tell
         end run
         """
-        return runOSAScript(script, args: [noteID])
+        guard let raw = runOSAScript(script, args: [noteID]),
+              let envelope = Self.parseNoteEnvelope(raw),
+              !Self.isDeletedFolderName(envelope.folder) else { return nil }
+        return envelope.text
     }
 
     private func runOSAScript(_ source: String, args: [String]) -> String? {

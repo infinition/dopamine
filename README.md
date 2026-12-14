@@ -24,7 +24,7 @@
 
 Sticky notes on macOS usually mean a permanent window in the way. Dopamine keeps notes and tasks in a hidden transparent panel attached to the left or right screen edge. Nothing is visible at rest: reaching the screen edge reveals the note tabs, holding on a tab pulls the drawer open progressively, and moving away tucks everything back out of sight.
 
-Data stays on the Mac in an AES-256-GCM vault whose key lives in the macOS Keychain. Apple Notes and Apple Reminders sync are optional and use dedicated `Dopamine` containers.
+Data stays on the Mac in an AES-256-GCM vault whose key lives in the macOS Keychain. Apple Notes sync is optional and writes new notes to the iCloud `Notes` folder while keeping imported notes in their original folder. Apple Reminders sync uses a dedicated `Dopamine` list.
 
 <div align="center">
 <img src="docs/screenshots/drawer.png" alt="Dopamine note drawer with rich text toolbar and tasks" width="360">
@@ -43,7 +43,7 @@ Data stays on the Mac in an AES-256-GCM vault whose key lives in the macOS Keych
 - **Spelling and grammar**: continuous spell checking, grammar checking, automatic spelling correction, and automatic language identification for mixed English and French notes.
 - **Tasks and Apple Reminders**: due dates, low/medium/high priority flags, inline task entry, completion sync, and a dedicated `Dopamine` list through EventKit with event-driven updates and priority mapping. A quick reminder button opens a calendar with date and time fields, one-click presets for in one hour, tonight, and tomorrow morning, and creates a linked Apple Reminder with an alert.
 - **New note picker**: the new note button opens a picker to create a blank note or search, preview, and pin an existing Apple Note to Dopamine.
-- **Apple Notes sync**: optional dedicated `Dopamine` folder for new notes, with in-place updates for notes imported from any iCloud or local folder, SHA-256 change detection, and conflict resolution (Mac, Notes, or both).
+- **Apple Notes sync**: new notes are created in the iCloud `Notes` folder, notes imported from any iCloud or local folder update in place, notes deleted in Notes are removed from Dopamine, and sync uses SHA-256 change detection with conflict resolution (Mac, Notes, or both).
 - **Multiple notes, remove, and search**: create, reorder, remove notes from Dopamine while keeping them in Apple Notes, and search notes from a compact floating drawer or the search window.
 - **Voice dictation**: local dictation through the Speech framework, on-device when available.
 - **Launch at login**: optional `SMAppService` login item toggle in Settings, reflecting the live system status.
@@ -135,7 +135,7 @@ Dopamine is an independent open-source project licensed under the [MIT License](
 
 Les post-it sur macOS occupent en général une fenêtre permanente qui gêne. Dopamine garde les notes et les tâches dans un panneau transparent masqué accroché au bord gauche ou droit de l'écran. Rien n'est visible au repos : approcher le bord révèle les languettes, maintenir sur une languette tire le tiroir progressivement, et s'éloigner range tout hors de vue.
 
-Les données restent sur le Mac dans un coffre AES-256-GCM dont la clé est stockée dans le Trousseau macOS. La synchronisation Apple Notes et Apple Rappels est optionnelle et utilise des conteneurs dédiés `Dopamine`.
+Les données restent sur le Mac dans un coffre AES-256-GCM dont la clé est stockée dans le Trousseau macOS. La synchronisation Apple Notes est optionnelle et crée les nouvelles notes dans le dossier iCloud `Notes` tout en laissant les notes importées dans leur dossier d'origine. La synchronisation Apple Rappels utilise une liste dédiée `Dopamine`.
 
 <div align="center">
 <img src="docs/screenshots/drawer.png" alt="Tiroir de note Dopamine avec barre de mise en forme et tâches" width="360">
@@ -154,7 +154,7 @@ Les données restent sur le Mac dans un coffre AES-256-GCM dont la clé est stoc
 - **Orthographe et grammaire** : vérification continue de l'orthographe et de la grammaire, correction orthographique automatique et identification automatique de la langue pour les notes mêlant français et anglais.
 - **Tâches et Apple Rappels** : échéances, priorité faible, moyenne ou haute, ajout en ligne, synchronisation de l'état terminé et liste dédiée `Dopamine` via EventKit avec mises à jour événementielles et correspondance des priorités. Un bouton de rappel rapide ouvre un calendrier avec date et heure, des raccourcis en un clic pour dans une heure, ce soir et demain matin, et crée un rappel Apple lié avec une alerte.
 - **Sélecteur de nouvelle note** : le bouton nouvelle note ouvre un sélecteur pour créer une note vide ou rechercher, prévisualiser et épingler une note Apple Notes existante à Dopamine.
-- **Synchronisation Apple Notes** : dossier dédié `Dopamine` optionnel pour les nouvelles notes, avec mises à jour sur place pour les notes importées depuis n'importe quel dossier iCloud ou local, détection des changements par SHA-256 et résolution des conflits (Mac, Notes ou les deux).
+- **Synchronisation Apple Notes** : les nouvelles notes sont créées dans le dossier iCloud `Notes`, les notes importées depuis n'importe quel dossier iCloud ou local sont mises à jour sur place, les notes supprimées dans Notes sont retirées de Dopamine, avec détection des changements par SHA-256 et résolution des conflits (Mac, Notes ou les deux).
 - **Plusieurs notes, retrait et recherche** : créer, réordonner, retirer des notes de Dopamine tout en les conservant dans Apple Notes, et rechercher des notes depuis un tiroir flottant ou la fenêtre de recherche.
 - **Dictée vocale** : dictée locale via le framework Speech, sur l'appareil quand c'est disponible.
 - **Lancement au démarrage** : option `SMAppService` dans les Réglages, reflétant l'état système réel.

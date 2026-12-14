@@ -62,7 +62,7 @@
   "settings.general.language.english": "English",
   "settings.general.language.french": "Français",
   "settings.sync.section": "iPhone sync without an iOS app",
-  "settings.sync.notes": "Sync text with Apple Notes (Dopamine folder)",
+  "settings.sync.notes": "Sync text with Apple Notes (iCloud Notes folder)",
   "settings.sync.reminders": "Sync tasks and reminders with Apple Reminders (Dopamine list)",
   "settings.sync.privacy_section": "Privacy and battery",
   "settings.sync.privacy_text": "Local storage encrypted with AES-256-GCM (key in the macOS Keychain). Reminders sync is fully event-driven (no polling).",
