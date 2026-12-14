@@ -35,7 +35,7 @@ Data stays on the Mac in an AES-256-GCM vault whose key lives in the macOS Keych
 ### Features
 
 - **Hidden edge tabs**: the panel is a transparent non-activating window at rest, with no visible tab or rail. Moving the cursor to the chosen screen edge reveals the note tabs; moving away hides them again. The panel follows every Space and full-screen app.
-- **Configurable edge reveal delay**: a settings slider adjusts the delay between touching the screen edge and showing the tabs from 0 to 5 seconds (`0` reveals immediately). Settings also open from the gear button in the edge rail, the gear button in the drawer header, or `Option + ,`. Leaving the edge before the delay cancels the reveal.
+- **Configurable edge reveal delay**: a settings slider adjusts the delay between touching the screen edge and showing the tabs from 0 to 5 seconds (`0` reveals immediately). Leaving the edge before the delay cancels the reveal.
 - **Configurable close delay**: a second slider adjusts how long the tabs or open note stay visible after the cursor leaves, from 0 to 5 seconds (`0` keeps the immediate close).
 - **Progressive pull interaction**: hovering the edge shows the labels without opening the note. Tabs zoom, brighten, and lift slightly on hover. Holding on a selected tab pulls the drawer open smoothly until the note appears; clicking a tab opens it directly, and an exit cancels the pull.
 - **Left or right side**: choose the side from Settings or the status menu. The choice is persisted and normalized to a vertical edge.
@@ -63,7 +63,6 @@ Data stays on the Mac in an AES-256-GCM vault whose key lives in the macOS Keych
 | Open / close the drawer | `Option + A` |
 | Start / stop local dictation | `Ctrl + Option + Space` |
 | New note | `Option + N` |
-| Open settings | `Option + ,` |
 | Bold / italic / underline | `Cmd + B` / `I` / `U` |
 | Strikethrough | `Cmd + Shift + X` |
 | Reveal tabs and pull a note | Move to the screen edge, then hold on a tab |
@@ -104,7 +103,7 @@ The script builds the release binary, copies resources and localizations, assemb
 ./scripts/build_app.sh --install        # copy to /Applications and clear quarantine
 ./scripts/build_app.sh --launch         # launch dist/Dopamine.app
 ./scripts/build_app.sh --dmg            # package DMG, ZIP, and checksums-sha256.txt
-VERSION=2.2.1 ./scripts/build_app.sh --dmg
+VERSION=2.2.0 ./scripts/build_app.sh --dmg
 ```
 
 `build_app.sh` at the repository root forwards to `scripts/build_app.sh`. Release builds produce:
@@ -147,7 +146,7 @@ Les données restent sur le Mac dans un coffre AES-256-GCM dont la clé est stoc
 ### Fonctionnalités
 
 - **Languettes masquées au repos** : le panneau est une fenêtre transparente non activante au repos, sans languette ni rail visible. Approcher le curseur du bord choisi révèle les languettes ; s'éloigner les masque à nouveau. Le panneau suit tous les Spaces et les apps en plein écran.
-- **Délai d'apparition réglable** : un curseur dans les Réglages ajuste le délai entre le contact avec le bord de l'écran et l'affichage des languettes, de 0 à 5 secondes (`0` affiche immédiatement). Les réglages s'ouvrent aussi depuis le bouton engrenage du rail de languettes, celui de l'en-tête du tiroir, ou `Option + ,`. Quitter le bord avant la fin du délai annule l'apparition.
+- **Délai d'apparition réglable** : un curseur dans les Réglages ajuste le délai entre le contact avec le bord de l'écran et l'affichage des languettes, de 0 à 5 secondes (`0` affiche immédiatement). Quitter le bord avant la fin du délai annule l'apparition.
 - **Délai de fermeture réglable** : un second curseur ajuste le temps pendant lequel les languettes ou la note ouverte restent visibles après la sortie du curseur, de 0 à 5 secondes (`0` conserve la fermeture immédiate).
 - **Tirage progressif** : survoler le bord affiche les libellés sans ouvrir la note. Les languettes zooment, s'éclairent et se soulèvent légèrement au survol. Maintenir sur une languette tire le tiroir progressivement jusqu'à révéler la note ; cliquer sur une languette l'ouvre directement, et sortir annule le tirage.
 - **Côté gauche ou droit** : choisir le côté dans les Réglages ou le menu de la barre des menus. Le choix est conservé et normalisé sur un bord vertical.
@@ -175,7 +174,6 @@ Les données restent sur le Mac dans un coffre AES-256-GCM dont la clé est stoc
 | Ouvrir / fermer le tiroir | `Option + A` |
 | Démarrer / arrêter la dictée locale | `Ctrl + Option + Espace` |
 | Nouvelle note | `Option + N` |
-| Ouvrir les réglages | `Option + ,` |
 | Gras / italique / souligné | `Cmd + B` / `I` / `U` |
 | Barré | `Cmd + Shift + X` |
 | Afficher les languettes et tirer une note | Approcher le bord de l'écran, puis maintenir sur une languette |
@@ -216,7 +214,7 @@ Le script compile le binaire release, copie les ressources et les localisations,
 ./scripts/build_app.sh --install        # copie dans /Applications et retire la quarantaine
 ./scripts/build_app.sh --launch         # lance dist/Dopamine.app
 ./scripts/build_app.sh --dmg            # génère le DMG, le ZIP et checksums-sha256.txt
-VERSION=2.2.1 ./scripts/build_app.sh --dmg
+VERSION=2.2.0 ./scripts/build_app.sh --dmg
 ```
 
 `build_app.sh` à la racine du dépôt redirige vers `scripts/build_app.sh`. Les builds de release produisent :

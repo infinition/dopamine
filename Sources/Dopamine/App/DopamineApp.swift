@@ -31,7 +31,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         edgeController = EdgePanelController(
             store: store,
             openSearchWindow: { [weak self] in self?.showSearchWindow() },
-            openSettingsWindow: { [weak self] in self?.showSearchWindow(section: .general) },
             openNewNotePicker: { [weak self] in self?.showNewNotePickerWindow() }
         )
         registerGlobalHotKeys()
@@ -62,11 +61,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Option + N : Nouvelle note
         hk.register(id: 3, keyCode: UInt32(kVK_ANSI_N), modifiers: UInt32(optionKey)) { [weak self] in
             self?.showNewNotePickerWindow()
-        }
-
-        // Option + , : Reglages
-        hk.register(id: 4, keyCode: UInt32(kVK_ANSI_Comma), modifiers: UInt32(optionKey)) { [weak self] in
-            self?.showSearchWindow(section: .general)
         }
     }
 
@@ -204,18 +198,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         newNoteWindow = window
     }
 
-    private func showSearchWindow(section: SidebarSection = .search) {
+    private func showSearchWindow() {
         if let existing = searchWindow {
             existing.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
-            NotificationCenter.default.post(
-                name: .dopamineSelectSidebarSection,
-                object: section.rawValue
-            )
             return
         }
 
-        let view = SearchWindowView(store: store, initialSection: section) { [weak self] in
+        let view = SearchWindowView(store: store) { [weak self] in
             self?.edgeController?.edgeDidChange()
         }
         let window = NSWindow(

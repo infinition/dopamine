@@ -49,7 +49,6 @@ struct EdgeOverlayContainer: View {
     var onLayoutNeedUpdate: () -> Void
     var onPopupStateChange: () -> Void
     var onOpenSearch: () -> Void
-    var onOpenSettings: () -> Void
     var onOpenNewNotePicker: () -> Void
 
     private var showsDrawer: Bool {
@@ -86,17 +85,17 @@ struct EdgeOverlayContainer: View {
         HStack(spacing: 8) {
             if edge == .right {
                 if showsDrawer, let note = store.selectedNote {
-                    StickyDrawerView(store: store, note: note, onOpenSettings: onOpenSettings)
+                    StickyDrawerView(store: store, note: note, onOpenSearch: onOpenSearch)
                         .transition(.move(edge: .trailing).combined(with: .opacity))
                 }
                 if showsDrawer {
                     Spacer(minLength: 0)
                 }
-                EdgeTabsRail(store: store, onOpenSettings: onOpenSettings, onOpenNewNotePicker: onOpenNewNotePicker)
+                EdgeTabsRail(store: store, onOpenNewNotePicker: onOpenNewNotePicker)
             } else {
-                EdgeTabsRail(store: store, onOpenSettings: onOpenSettings, onOpenNewNotePicker: onOpenNewNotePicker)
+                EdgeTabsRail(store: store, onOpenNewNotePicker: onOpenNewNotePicker)
                 if showsDrawer, let note = store.selectedNote {
-                    StickyDrawerView(store: store, note: note, onOpenSettings: onOpenSettings)
+                    StickyDrawerView(store: store, note: note, onOpenSearch: onOpenSearch)
                         .transition(.move(edge: .leading).combined(with: .opacity))
                 }
                 if showsDrawer {
@@ -113,14 +112,14 @@ struct EdgeOverlayContainer: View {
         VStack(spacing: 8) {
             if edge == .bottom {
                 if showsDrawer, let note = store.selectedNote {
-                    StickyDrawerView(store: store, note: note, onOpenSettings: onOpenSettings)
+                    StickyDrawerView(store: store, note: note, onOpenSearch: onOpenSearch)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
-                EdgeTabsRail(store: store, onOpenSettings: onOpenSettings, onOpenNewNotePicker: onOpenNewNotePicker)
+                EdgeTabsRail(store: store, onOpenNewNotePicker: onOpenNewNotePicker)
             } else {
-                EdgeTabsRail(store: store, onOpenSettings: onOpenSettings, onOpenNewNotePicker: onOpenNewNotePicker)
+                EdgeTabsRail(store: store, onOpenNewNotePicker: onOpenNewNotePicker)
                 if showsDrawer, let note = store.selectedNote {
-                    StickyDrawerView(store: store, note: note, onOpenSettings: onOpenSettings)
+                    StickyDrawerView(store: store, note: note, onOpenSearch: onOpenSearch)
                         .transition(.move(edge: .top).combined(with: .opacity))
                 }
             }
@@ -132,12 +131,10 @@ struct EdgeOverlayContainer: View {
 
 struct EdgeTabsRail: View {
     @Bindable var store: DopamineStore
-    var onOpenSettings: () -> Void
     var onOpenNewNotePicker: () -> Void
 
     @State private var pulsePhase: Bool = false
     @State private var hoveringNewNote: Bool = false
-    @State private var hoveringSettings: Bool = false
 
     private var edge: ScreenEdge { store.settings.edge }
     private var showsLabels: Bool { store.isRailHovered && !store.isDrawerOpen }
@@ -185,8 +182,6 @@ struct EdgeTabsRail: View {
             if store.isRailHovered || store.isDrawerOpen {
                 newNoteTab
                     .transition(.opacity)
-                settingsTab
-                    .transition(.opacity)
             }
         }
     }
@@ -198,8 +193,6 @@ struct EdgeTabsRail: View {
             }
             if store.isRailHovered || store.isDrawerOpen {
                 newNoteTab
-                    .transition(.opacity)
-                settingsTab
                     .transition(.opacity)
             }
         }
@@ -388,49 +381,4 @@ struct EdgeTabsRail: View {
         .onHover { hoveringNewNote = $0 }
         .transition(.opacity)
     }
-    @ViewBuilder private var settingsTab: some View {
-        let showLabel = showsLabels
-        let shape = EdgeTabShape(edge: edge)
-        let size = newNoteSize(showLabel: showLabel)
-        let width = size.width
-        let height = size.height
-
-        Button {
-            onOpenSettings()
-        } label: {
-            ZStack {
-                shape.fill(Color(white: 0.15, opacity: 0.94))
-
-                if showLabel {
-                    HStack(spacing: 6) {
-                        Image(systemName: "gearshape")
-                            .font(.system(size: 11, weight: .semibold))
-                        Text(tr("rail.settings"))
-                            .font(.system(size: 12, weight: .medium))
-                            .lineLimit(1)
-                        Spacer(minLength: 0)
-                    }
-                    .foregroundStyle(.white.opacity(0.8))
-                    .padding(.horizontal, 10)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else {
-                    Image(systemName: "gearshape")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.8))
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-            }
-            .frame(width: width, height: height)
-            .clipShape(shape)
-            .overlay(shape.stroke(Color.white.opacity(0.12), lineWidth: 1))
-        }
-        .buttonStyle(.plain)
-        .help(tr("rail.settings"))
-        .brightness(hoveringSettings ? 0.08 : 0)
-        .scaleEffect(hoveringSettings ? 1.06 : 1.0, anchor: edge == .right ? .trailing : (edge == .left ? .leading : (edge == .top ? .top : .bottom)))
-        .animation(.spring(response: 0.26, dampingFraction: 0.72), value: hoveringSettings)
-        .onHover { hoveringSettings = $0 }
-        .transition(.opacity)
-    }
-
 }

@@ -3,7 +3,7 @@ import SwiftUI
 struct StickyDrawerView: View {
     @Bindable var store: DopamineStore
     var note: StickyNote
-    var onOpenSettings: () -> Void
+    var onOpenSearch: () -> Void
 
     @State private var showColorPicker = false
     @State private var showReminderPicker = false
@@ -76,7 +76,7 @@ struct StickyDrawerView: View {
                 .buttonStyle(.plain)
                 .help(tr("note.pin_help"))
 
-                Button(action: onOpenSettings) {
+                Button(action: onOpenSearch) {
                     Image(systemName: "gearshape")
                         .font(.system(size: 11.5))
                         .foregroundStyle(.white.opacity(0.55))
