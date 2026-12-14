@@ -18,6 +18,7 @@ final class EdgePanelController {
     let panel: NonActivatingEdgePanel
     private let store: DopamineStore
     private var openSearchWindow: () -> Void
+    private var openSettingsWindow: () -> Void
     private var openNewNotePicker: () -> Void
     private var wasDrawerOpen = false
     private var pointerInside = false
@@ -36,10 +37,12 @@ final class EdgePanelController {
     init(
         store: DopamineStore,
         openSearchWindow: @escaping () -> Void,
+        openSettingsWindow: @escaping () -> Void,
         openNewNotePicker: @escaping () -> Void
     ) {
         self.store = store
         self.openSearchWindow = openSearchWindow
+        self.openSettingsWindow = openSettingsWindow
         self.openNewNotePicker = openNewNotePicker
 
         self.panel = NonActivatingEdgePanel(
@@ -95,6 +98,7 @@ final class EdgePanelController {
                 self?.popupStateDidChange()
             },
             onOpenSearch: openSearchWindow,
+            onOpenSettings: openSettingsWindow,
             onOpenNewNotePicker: openNewNotePicker
         )
         let hosting = NSHostingView(rootView: rootView)

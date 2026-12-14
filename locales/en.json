@@ -120,5 +120,8 @@
   "reminder.tonight": "Tonight 6 PM",
   "reminder.tomorrow_morning": "Tomorrow 9 AM",
   "reminder.linked_hint": "Adds a task to the note and creates an Apple Reminder with an alert.",
-  "settings.general.edge_hide_delay": "Close delay when leaving (%@ s)"
+  "settings.general.edge_hide_delay": "Close delay when leaving (%@ s)",
+  "rail.settings": "Settings",
+  "shortcuts.settings": "Settings",
+  "shortcut.option_comma": "Option + ,"
 }

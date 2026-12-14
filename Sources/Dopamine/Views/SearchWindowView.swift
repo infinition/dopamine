@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 
 enum SidebarSection: String, CaseIterable, Identifiable {
     case search = "sidebar.search"
@@ -21,13 +22,27 @@ enum SidebarSection: String, CaseIterable, Identifiable {
     }
 }
 
+extension Notification.Name {
+    static let dopamineSelectSidebarSection = Notification.Name("com.infinition.dopamine.selectSidebarSection")
+}
+
 struct SearchWindowView: View {
     @Bindable var store: DopamineStore
     var onEdgeChanged: () -> Void
 
-    @State private var section: SidebarSection = .search
+    @State private var section: SidebarSection
     @State private var query: String = ""
     @State private var previewNoteID: UUID? = nil
+
+    init(
+        store: DopamineStore,
+        initialSection: SidebarSection = .search,
+        onEdgeChanged: @escaping () -> Void
+    ) {
+        self.store = store
+        self.onEdgeChanged = onEdgeChanged
+        _section = State(initialValue: initialSection)
+    }
 
     private var filteredNotes: [StickyNote] {
         let source = section == .archived ? store.archivedNotes : store.notes
@@ -61,6 +76,11 @@ struct SearchWindowView: View {
         }
         .frame(minWidth: 760, minHeight: 480)
         .preferredColorScheme(.dark)
+        .onReceive(NotificationCenter.default.publisher(for: .dopamineSelectSidebarSection)) { notification in
+            guard let raw = notification.object as? String,
+                  let target = SidebarSection(rawValue: raw) else { return }
+            section = target
+        }
     }
 
     private var searchDetailView: some View {
@@ -217,6 +237,7 @@ struct SearchWindowView: View {
                 LabeledContent(tr("shortcuts.toggle"), value: tr("shortcut.option_a"))
                 LabeledContent(tr("shortcuts.dictation"), value: tr("shortcut.dictation"))
                 LabeledContent(tr("shortcuts.new_note"), value: tr("shortcut.option_n"))
+                LabeledContent(tr("shortcuts.settings"), value: tr("shortcut.option_comma"))
             }
             Section(tr("shortcuts.editor.section")) {
                 LabeledContent(tr("shortcuts.formatting"), value: tr("shortcut.format"))
