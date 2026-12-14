@@ -139,6 +139,77 @@ struct EdgeTabsRail: View {
     private var edge: ScreenEdge { store.settings.edge }
     private var showsLabels: Bool { store.isRailHovered && !store.isDrawerOpen }
 
+    private var floatingAlignment: Alignment {
+        switch edge {
+        case .right: return .trailing
+        case .left: return .leading
+        case .top: return .top
+        case .bottom: return .bottom
+        }
+    }
+
+    private var floatingLabelSize: CGSize {
+        if edge.isVertical {
+            return CGSize(width: 144, height: 30)
+        }
+        return CGSize(width: 136, height: 28)
+    }
+
+    private var floatingLabelOffset: CGSize {
+        switch edge {
+        case .right:
+            return CGSize(width: -(floatingLabelSize.width + 6), height: 0)
+        case .left:
+            return CGSize(width: floatingLabelSize.width + 6, height: 0)
+        case .top:
+            return CGSize(width: 0, height: floatingLabelSize.height + 6)
+        case .bottom:
+            return CGSize(width: 0, height: -(floatingLabelSize.height + 6))
+        }
+    }
+
+    @ViewBuilder private func floatingLabel(
+        title: String,
+        icon: String,
+        accent: Color,
+        isPinned: Bool,
+        isDue: Bool
+    ) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: icon)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.92))
+            Text(title)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.white.opacity(0.96))
+                .lineLimit(1)
+                .truncationMode(.tail)
+            Spacer(minLength: 2)
+            if isPinned {
+                Image(systemName: "pin.fill")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.7))
+            }
+            if isDue {
+                Image(systemName: "clock.fill")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.85))
+            }
+        }
+        .padding(.horizontal, 10)
+        .frame(width: floatingLabelSize.width, height: floatingLabelSize.height)
+        .background(
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(Color(red: 0.10, green: 0.105, blue: 0.12).opacity(0.97))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .stroke(accent.opacity(0.75), lineWidth: 1)
+        )
+        .shadow(color: .black.opacity(0.42), radius: 10, x: 0, y: 3)
+        .allowsHitTesting(false)
+    }
+
     private var inwardChevron: String {
         switch edge {
         case .right: return "chevron.left"
@@ -226,8 +297,8 @@ struct EdgeTabsRail: View {
 
     @ViewBuilder private func noteTab(_ note: StickyNote) -> some View {
         let isSelected = store.isDrawerOpen && store.activeNoteID == note.id
-        let isHovered = store.hoveredTabID == note.id && !store.isDrawerOpen
-        let isTargeted = isHovered
+        let isHovered = store.hoveredTabID == note.id
+        let isTargeted = isHovered && !store.isDrawerOpen
         let isPulling = store.pullingNoteID == note.id
         let rawProgress = isPulling ? min(1.0, max(0.0, store.pullProgress)) : 0.0
         let eased = CGFloat(1.0 - pow(1.0 - rawProgress, 2.0))
@@ -287,6 +358,21 @@ struct EdgeTabsRail: View {
             .contentShape(shape)
         }
         .buttonStyle(.plain)
+        .overlay(alignment: floatingAlignment) {
+            if store.isDrawerOpen && isHovered {
+                let title = note.title.isEmpty ? tr("note.untitled") : note.title
+                floatingLabel(
+                    title: title,
+                    icon: "note.text",
+                    accent: note.accent.color,
+                    isPinned: note.isPinned,
+                    isDue: isDue
+                )
+                .offset(floatingLabelOffset)
+                .transition(.opacity.combined(with: .scale(scale: 0.96)))
+            }
+        }
+        .animation(.spring(response: 0.2, dampingFraction: 0.84), value: isHovered)
         .onHover { hovering in
             if hovering {
                 store.tabHoverBegan(note.id)
@@ -294,7 +380,7 @@ struct EdgeTabsRail: View {
                 store.tabHoverEnded(note.id)
             }
         }
-        .help(tr("rail.pull_help"))
+        .help(store.isDrawerOpen ? (note.title.isEmpty ? tr("note.untitled") : note.title) : tr("rail.pull_help"))
     }
 
     @ViewBuilder private func tabContent(note: StickyNote, showsLabel: Bool, isTargeted: Bool, isDue: Bool) -> some View {
@@ -374,6 +460,20 @@ struct EdgeTabsRail: View {
             .overlay(shape.stroke(Color.white.opacity(0.12), lineWidth: 1))
         }
         .buttonStyle(.plain)
+        .overlay(alignment: floatingAlignment) {
+            if store.isDrawerOpen && hoveringNewNote {
+                floatingLabel(
+                    title: tr("rail.new_note"),
+                    icon: "plus",
+                    accent: Color.white.opacity(0.35),
+                    isPinned: false,
+                    isDue: false
+                )
+                .offset(floatingLabelOffset)
+                .transition(.opacity.combined(with: .scale(scale: 0.96)))
+            }
+        }
+        .animation(.spring(response: 0.2, dampingFraction: 0.84), value: hoveringNewNote)
         .help(tr("rail.new_note"))
         .brightness(hoveringNewNote ? 0.08 : 0)
         .scaleEffect(hoveringNewNote ? 1.06 : 1.0, anchor: edge == .right ? .trailing : (edge == .left ? .leading : (edge == .top ? .top : .bottom)))

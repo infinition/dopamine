@@ -157,7 +157,12 @@ final class DopamineStore {
     // MARK: - Progressive tab pull
 
     func tabHoverBegan(_ id: UUID) {
-        guard !isDrawerOpen else { return }
+        if isDrawerOpen {
+            if hoveredTabID != id {
+                hoveredTabID = id
+            }
+            return
+        }
         guard settings.hoverToOpen else {
             if hoveredTabID != id {
                 resetPullState(animated: true)

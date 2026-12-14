@@ -26,7 +26,7 @@ struct StickyDrawerView: View {
     }
 
     var body: some View {
-        let current = bindingNote.wrappedValue
+        let current = store.notes.first(where: { $0.id == note.id }) ?? note
 
         VStack(spacing: 0) {
             // En-tete
@@ -376,6 +376,14 @@ struct StickyDrawerView: View {
             color: current.hasDueReminder ? current.accent.color.opacity(0.45) : .black.opacity(0.42),
             radius: current.hasDueReminder ? 18 : 14
         )
+        .onChange(of: note.id) { _, _ in
+            showColorPicker = false
+            showReminderPicker = false
+            showQuickReminder = false
+            newTaskTitle = ""
+            includeDueDate = false
+            newTaskPriority = .none
+        }
         .onChange(of: hasPresentedPopover) { _, open in
             store.isTransientPopupOpen = open
         }
