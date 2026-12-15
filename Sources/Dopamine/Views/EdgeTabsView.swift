@@ -115,26 +115,25 @@ struct EdgeOverlayContainer: View {
     private var drawerTransition: AnyTransition {
         let offset: CGSize
         switch store.settings.edge {
-        case .right: offset = CGSize(width: 34, height: 0)
-        case .left: offset = CGSize(width: -34, height: 0)
-        case .top: offset = CGSize(width: 0, height: -34)
-        case .bottom: offset = CGSize(width: 0, height: 34)
+        case .right: offset = CGSize(width: 22, height: 0)
+        case .left: offset = CGSize(width: -22, height: 0)
+        case .top: offset = CGSize(width: 0, height: -22)
+        case .bottom: offset = CGSize(width: 0, height: 22)
         }
         return .opacity
-            .combined(with: .scale(scale: 0.92, anchor: edgeAnchor))
             .combined(with: .offset(x: offset.width, y: offset.height))
     }
 
     private var tuckHandleTransition: AnyTransition {
         let offset: CGSize
         switch store.settings.edge {
-        case .right: offset = CGSize(width: 28, height: 0)
-        case .left: offset = CGSize(width: -28, height: 0)
-        case .top: offset = CGSize(width: 0, height: -28)
-        case .bottom: offset = CGSize(width: 0, height: 28)
+        case .right: offset = CGSize(width: 18, height: 0)
+        case .left: offset = CGSize(width: -18, height: 0)
+        case .top: offset = CGSize(width: 0, height: -18)
+        case .bottom: offset = CGSize(width: 0, height: 18)
         }
         return .opacity
-            .combined(with: .scale(scale: 0.58, anchor: edgeAnchor))
+            .combined(with: .scale(scale: 0.78, anchor: edgeAnchor))
             .combined(with: .offset(x: offset.width, y: offset.height))
     }
 
@@ -438,17 +437,24 @@ struct EdgeTabsRail: View {
         }
         .buttonStyle(.plain)
         .overlay(alignment: floatingAlignment) {
-            if store.isDrawerOpen && isHovered {
-                let title = note.title.isEmpty ? tr("note.untitled") : note.title
-                floatingLabel(
-                    title: title,
-                    icon: "note.text",
-                    accent: note.accent.color,
-                    isPinned: note.isPinned,
-                    isDue: isDue
-                )
-                .offset(floatingLabelOffset)
-                .transition(.opacity.combined(with: .scale(scale: 0.96)))
+            Group {
+                if store.isDrawerOpen && isHovered && !store.isTuckAnimating {
+                    let title = note.title.isEmpty ? tr("note.untitled") : note.title
+                    floatingLabel(
+                        title: title,
+                        icon: "note.text",
+                        accent: note.accent.color,
+                        isPinned: note.isPinned,
+                        isDue: isDue
+                    )
+                    .offset(floatingLabelOffset)
+                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                }
+            }
+            .transaction { transaction in
+                if store.isTuckAnimating {
+                    transaction.animation = nil
+                }
             }
         }
         .animation(.spring(response: 0.2, dampingFraction: 0.84), value: isHovered)
@@ -459,7 +465,7 @@ struct EdgeTabsRail: View {
                 store.tabHoverEnded(note.id)
             }
         }
-        .help(store.isDrawerOpen ? (note.title.isEmpty ? tr("note.untitled") : note.title) : tr("rail.pull_help"))
+        .help(store.isTuckAnimating ? "" : (store.isDrawerOpen ? (note.title.isEmpty ? tr("note.untitled") : note.title) : tr("rail.pull_help")))
     }
 
     @ViewBuilder private func tabContent(note: StickyNote, showsLabel: Bool, isTargeted: Bool, isDue: Bool) -> some View {
@@ -551,20 +557,27 @@ struct EdgeTabsRail: View {
         }
         .buttonStyle(.plain)
         .overlay(alignment: floatingAlignment) {
-            if store.isDrawerOpen && hoveringNewNote {
-                floatingLabel(
-                    title: tr("rail.new_note"),
-                    icon: "plus",
-                    accent: Color.white.opacity(0.35),
-                    isPinned: false,
-                    isDue: false
-                )
-                .offset(floatingLabelOffset)
-                .transition(.opacity.combined(with: .scale(scale: 0.96)))
+            Group {
+                if store.isDrawerOpen && hoveringNewNote && !store.isTuckAnimating {
+                    floatingLabel(
+                        title: tr("rail.new_note"),
+                        icon: "plus",
+                        accent: Color.white.opacity(0.35),
+                        isPinned: false,
+                        isDue: false
+                    )
+                    .offset(floatingLabelOffset)
+                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                }
+            }
+            .transaction { transaction in
+                if store.isTuckAnimating {
+                    transaction.animation = nil
+                }
             }
         }
         .animation(.spring(response: 0.2, dampingFraction: 0.84), value: hoveringNewNote)
-        .help(tr("rail.new_note"))
+        .help(store.isTuckAnimating ? "" : tr("rail.new_note"))
         .brightness(hoveringNewNote ? 0.08 : 0)
         .scaleEffect(hoveringNewNote ? 1.06 : 1.0, anchor: edge == .right ? .trailing : (edge == .left ? .leading : (edge == .top ? .top : .bottom)))
         .animation(.spring(response: 0.26, dampingFraction: 0.72), value: hoveringNewNote)
@@ -646,7 +659,7 @@ struct PinnedTuckHandle: View {
             .contentShape(shape)
         }
         .buttonStyle(.plain)
-        .help(tr("note.tucked_help"))
+        .help(store.isTuckAnimating ? "" : tr("note.tucked_help"))
         .accessibilityLabel(Text(tr("note.tucked_help")))
         .onHover { isHovered = $0 }
     }

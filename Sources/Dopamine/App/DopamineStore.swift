@@ -17,6 +17,7 @@ final class DopamineStore {
     var isRailHovered: Bool = false
     var isDrawerOpen: Bool = false
     var isPinnedTucked: Bool = false
+    var isTuckAnimating: Bool = false
     var isTransientPopupOpen: Bool = false
     var hoveredTabID: UUID? = nil
     var pullingNoteID: UUID? = nil
@@ -40,6 +41,7 @@ final class DopamineStore {
     private var pullDelayTask: Task<Void, Never>?
     private var pullTimer: Timer?
     private var pullStartTime: Date?
+    private var tuckAnimationTask: Task<Void, Never>?
     private let pullDelaySeconds: TimeInterval = 0.18
     private let pullDuration: TimeInterval = 1.15
 
@@ -196,6 +198,7 @@ final class DopamineStore {
     func toggleDrawer() {
         if isDrawerOpen {
             resetPullState(animated: false)
+            clearTuckAnimationState()
             withAnimation(.spring(response: 0.26, dampingFraction: 0.88)) {
                 isPinnedTucked = false
                 isDrawerOpen = false
@@ -373,9 +376,15 @@ final class DopamineStore {
             }
         }
         activeNoteID = id
-        withAnimation(returningFromTuck ? PanelMotion.untuckAnimation : .spring(response: 0.28, dampingFraction: 0.84)) {
+        withAnimation(returningFromTuck ? PanelMotion.untuck.animation : .spring(response: 0.28, dampingFraction: 0.84)) {
+            if returningFromTuck {
+                isTuckAnimating = true
+            }
             isPinnedTucked = false
             isDrawerOpen = true
+        }
+        if returningFromTuck {
+            scheduleTuckAnimationEnd(after: PanelMotion.untuck.duration)
         }
         if settings.syncAppleNotes {
             Task { @MainActor [weak self] in
@@ -387,6 +396,7 @@ final class DopamineStore {
     func closeDrawerIfUnpinned() {
         if let selected = selectedNote, selected.isPinned { return }
         resetPullState(animated: false)
+        clearTuckAnimationState()
         withAnimation(.spring(response: 0.25, dampingFraction: 0.88)) {
             isPinnedTucked = false
             isDrawerOpen = false
@@ -396,14 +406,35 @@ final class DopamineStore {
     func tuckPinnedDrawer() {
         guard isPinnedDrawerOpen else { return }
         resetPullState(animated: false)
-        withAnimation(PanelMotion.tuckAnimation) {
+        withAnimation(PanelMotion.tuck.animation) {
+            isTuckAnimating = true
             isPinnedTucked = true
             isDrawerOpen = false
+        }
+        scheduleTuckAnimationEnd(after: PanelMotion.tuck.duration)
+    }
+
+    private func scheduleTuckAnimationEnd(after duration: TimeInterval) {
+        tuckAnimationTask?.cancel()
+        let milliseconds = max(0, Int((duration + 0.04) * 1000))
+        tuckAnimationTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(milliseconds))
+            guard !Task.isCancelled else { return }
+            self?.isTuckAnimating = false
+        }
+    }
+
+    private func clearTuckAnimationState() {
+        tuckAnimationTask?.cancel()
+        tuckAnimationTask = nil
+        if isTuckAnimating {
+            isTuckAnimating = false
         }
     }
 
     func closeDrawer() {
         resetPullState(animated: false)
+        clearTuckAnimationState()
         withAnimation(.spring(response: 0.25, dampingFraction: 0.88)) {
             isPinnedTucked = false
             isDrawerOpen = false
@@ -417,6 +448,7 @@ final class DopamineStore {
         notes[idx] = copy
         if copy.id == activeNoteID, !copy.isPinned, isPinnedTucked {
             isPinnedTucked = false
+            clearTuckAnimationState()
         }
         persist()
         scheduleNextDueTimer()
@@ -512,6 +544,7 @@ final class DopamineStore {
         if activeNoteID == id {
             isPinnedTucked = false
             isDrawerOpen = false
+            clearTuckAnimationState()
         }
         persist()
         scheduleNextDueTimer()
@@ -538,6 +571,7 @@ final class DopamineStore {
             activeNoteID = nil
             isPinnedTucked = false
             isDrawerOpen = false
+            clearTuckAnimationState()
         }
         persist()
         scheduleNextDueTimer()
