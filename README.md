@@ -49,6 +49,7 @@ Data stays on the Mac in an AES-256-GCM vault whose key lives in the macOS Keych
 - **Voice dictation**: local dictation through the Speech framework, on-device when available.
 - **Launch at login**: optional `SMAppService` login item toggle in Settings, reflecting the live system status.
 - **Encrypted local vault**: AES-256-GCM at `~/Library/Application Support/Dopamine/vault.enc`, key stored under `com.infinition.dopamine.vault` in the login Keychain.
+- **Apple Glass style**: an option in Settings applies native Liquid Glass to notes, tabs, and the pinned note handle on macOS 26 and later, with a frosted fallback on older versions.
 - **Bilingual interface**: English and French with runtime switching, localized plurals and dates, and a parity test on `locales/en.json` and `locales/fr.json`.
 
 <div align="center">
@@ -161,6 +162,7 @@ Les données restent sur le Mac dans un coffre AES-256-GCM dont la clé est stoc
 - **Dictée vocale** : dictée locale via le framework Speech, sur l'appareil quand c'est disponible.
 - **Lancement au démarrage** : option `SMAppService` dans les Réglages, reflétant l'état système réel.
 - **Coffre local chiffré** : AES-256-GCM dans `~/Library/Application Support/Dopamine/vault.enc`, clé stockée sous `com.infinition.dopamine.vault` dans le Trousseau de session.
+- **Style Apple Glass** : une option dans les Réglages applique Liquid Glass natif aux notes, aux languettes et à la poignée de note épinglée sur macOS 26 et ultérieur, avec un rendu givré sur les versions plus anciennes.
 - **Interface bilingue** : français et anglais avec changement à chaud, pluriels et dates localisés, et test de parité sur `locales/en.json` et `locales/fr.json`.
 
 <div align="center">

@@ -122,5 +122,7 @@
   "reminder.tomorrow_morning": "Demain 9 h",
   "reminder.linked_hint": "Ajoute une tâche à la note et crée un rappel Apple avec une alerte.",
   "settings.general.edge_hide_delay": "Délai de fermeture en sortant (%@ s)",
-  "note.tucked_help": "Note épinglée. Survolez pour ouvrir."
+  "note.tucked_help": "Note épinglée. Survolez pour ouvrir.",
+  "settings.general.apple_glass": "Style Apple Glass",
+  "settings.general.apple_glass_help": "Utilise Liquid Glass natif sur macOS 26 et ultérieur, avec un rendu givré sur les versions plus anciennes."
 }

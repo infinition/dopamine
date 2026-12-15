@@ -18,6 +18,10 @@ final class ModelAndEditorTests: XCTestCase {
         let legacy = try JSONDecoder().decode(AppSettings.self, from: Data("{\"edge\":\"top\"}".utf8))
         XCTAssertEqual(legacy.edge, .right)
         XCTAssertFalse(legacy.launchAtLogin)
+        XCTAssertFalse(legacy.appleGlassStyle)
+
+        let glass = try JSONDecoder().decode(AppSettings.self, from: Data("{\"appleGlassStyle\":true}".utf8))
+        XCTAssertTrue(glass.appleGlassStyle)
 
         let side = try JSONDecoder().decode(AppSettings.self, from: Data("{\"edge\":\"left\",\"launchAtLogin\":true,\"edgeRevealDelay\":2.25,\"edgeHideDelay\":1.75}".utf8))
         XCTAssertEqual(side.edge, .left)

@@ -157,6 +157,10 @@ struct SearchWindowView: View {
                     if !newValue { store.cancelTabPull() }
                 }
 
+            Toggle(tr("settings.general.apple_glass"), isOn: $store.settings.appleGlassStyle)
+                .help(tr("settings.general.apple_glass_help"))
+                .onChange(of: store.settings.appleGlassStyle) { _, _ in store.persist() }
+
             Toggle(
                 tr("settings.general.launch_at_login"),
                 isOn: Binding(

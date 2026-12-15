@@ -221,10 +221,20 @@ struct EdgeTabsRail: View {
         }
         .padding(.horizontal, 10)
         .frame(width: floatingLabelSize.width, height: floatingLabelSize.height)
-        .background(
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(Color(red: 0.10, green: 0.105, blue: 0.12).opacity(0.97))
-        )
+        .background {
+            if store.settings.appleGlassStyle {
+                GlassShapeFill(
+                    shape: RoundedRectangle(cornerRadius: 9, style: .continuous),
+                    tint: accent,
+                    fallback: Color(red: 0.10, green: 0.105, blue: 0.12).opacity(0.97),
+                    glassFillOpacity: 0.10,
+                    glassTintOpacity: 0.28
+                )
+            } else {
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .fill(Color(red: 0.10, green: 0.105, blue: 0.12).opacity(0.97))
+            }
+        }
         .overlay(
             RoundedRectangle(cornerRadius: 9, style: .continuous)
                 .stroke(accent.opacity(0.75), lineWidth: 1)
@@ -340,7 +350,18 @@ struct EdgeTabsRail: View {
             store.openNote(note.id)
         } label: {
             ZStack {
-                shape.fill(note.accent.color.opacity(fillOpacity))
+                if store.settings.appleGlassStyle {
+                    GlassShapeFill(
+                        shape: shape,
+                        tint: note.accent.color,
+                        fallback: note.accent.color.opacity(fillOpacity),
+                        glassFillOpacity: isSelected ? 0.26 : (isHovered ? 0.22 : 0.14),
+                        glassTintOpacity: isSelected ? 0.78 : (isHovered ? 0.72 : 0.54),
+                        interactive: true
+                    )
+                } else {
+                    shape.fill(note.accent.color.opacity(fillOpacity))
+                }
 
                 if eased > 0 {
                     if edge.isVertical {
@@ -457,7 +478,18 @@ struct EdgeTabsRail: View {
             onOpenNewNotePicker()
         } label: {
             ZStack {
-                shape.fill(Color(white: 0.15, opacity: 0.94))
+                if store.settings.appleGlassStyle {
+                    GlassShapeFill(
+                        shape: shape,
+                        tint: Color(white: 0.65),
+                        fallback: Color(white: 0.15, opacity: 0.94),
+                        glassFillOpacity: 0.08,
+                        glassTintOpacity: 0.18,
+                        interactive: true
+                    )
+                } else {
+                    shape.fill(Color(white: 0.15, opacity: 0.94))
+                }
 
                 if showLabel {
                     HStack(spacing: 6) {
@@ -543,14 +575,25 @@ struct PinnedTuckHandle: View {
             store.openNote(note.id)
         } label: {
             ZStack {
-                shape.fill(note.accent.color.opacity(isHovered ? 1.0 : 0.94))
-                shape.fill(
-                    LinearGradient(
-                        colors: [Color.white.opacity(0.12), Color.black.opacity(0.18)],
-                        startPoint: .top,
-                        endPoint: .bottom
+                if store.settings.appleGlassStyle {
+                    GlassShapeFill(
+                        shape: shape,
+                        tint: note.accent.color,
+                        fallback: note.accent.color.opacity(isHovered ? 1.0 : 0.94),
+                        glassFillOpacity: isHovered ? 0.26 : 0.16,
+                        glassTintOpacity: isHovered ? 0.78 : 0.58,
+                        interactive: true
                     )
-                )
+                } else {
+                    shape.fill(note.accent.color.opacity(isHovered ? 1.0 : 0.94))
+                    shape.fill(
+                        LinearGradient(
+                            colors: [Color.white.opacity(0.12), Color.black.opacity(0.18)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                }
                 handleContent
             }
             .frame(width: handleSize.width, height: handleSize.height)

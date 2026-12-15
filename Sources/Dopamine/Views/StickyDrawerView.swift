@@ -360,13 +360,17 @@ struct StickyDrawerView: View {
         }
         .frame(width: 344)
         .frame(maxHeight: .infinity)
-        .background(
-            ZStack {
-                VisualEffectBlur(material: .hudWindow, blendingMode: .behindWindow)
-                Color(red: 0.09, green: 0.095, blue: 0.11, opacity: 0.72)
+        .background {
+            if store.settings.appleGlassStyle {
+                GlassPanelBackground(cornerRadius: 14, accent: current.accent.color)
+            } else {
+                ZStack {
+                    VisualEffectBlur(material: .hudWindow, blendingMode: .behindWindow)
+                    Color(red: 0.09, green: 0.095, blue: 0.11, opacity: 0.72)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        )
+        }
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .stroke(

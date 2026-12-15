@@ -167,9 +167,10 @@ struct AppSettings: Codable {
     var launchAtLogin: Bool = false
     var fontSize: Double = 13.5
     var language: AppLanguage = .system
+    var appleGlassStyle: Bool = false
 
     enum CodingKeys: String, CodingKey {
-        case edge, syncAppleNotes, syncAppleReminders, hoverToOpen, edgeRevealDelay, edgeHideDelay, launchAtLogin, fontSize, language
+        case edge, syncAppleNotes, syncAppleReminders, hoverToOpen, edgeRevealDelay, edgeHideDelay, launchAtLogin, fontSize, language, appleGlassStyle
     }
 
     init() {}
@@ -188,6 +189,7 @@ struct AppSettings: Codable {
         launchAtLogin = try container.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? false
         fontSize = try container.decodeIfPresent(Double.self, forKey: .fontSize) ?? 13.5
         language = try container.decodeIfPresent(AppLanguage.self, forKey: .language) ?? .system
+        appleGlassStyle = try container.decodeIfPresent(Bool.self, forKey: .appleGlassStyle) ?? false
     }
 }
 

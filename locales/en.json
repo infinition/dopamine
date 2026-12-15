@@ -122,5 +122,7 @@
   "reminder.tomorrow_morning": "Tomorrow 9 AM",
   "reminder.linked_hint": "Adds a task to the note and creates an Apple Reminder with an alert.",
   "settings.general.edge_hide_delay": "Close delay when leaving (%@ s)",
-  "note.tucked_help": "Pinned note. Hover to open."
+  "note.tucked_help": "Pinned note. Hover to open.",
+  "settings.general.apple_glass": "Apple Glass style",
+  "settings.general.apple_glass_help": "Uses native Liquid Glass on macOS 26 and later, with a frosted fallback on older versions."
 }
