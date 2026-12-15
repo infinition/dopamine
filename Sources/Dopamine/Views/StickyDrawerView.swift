@@ -426,7 +426,7 @@ struct StickyDrawerView: View {
                         .foregroundStyle(store.voice.isRecording ? .red : current.accent.color)
                 }
                 .buttonStyle(.plain)
-                .help(tr("note.dictation_help", tr("shortcut.dictation")))
+                .help(tr("note.dictation_help", store.settings.shortcuts.dictation.displayLabel))
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 9)

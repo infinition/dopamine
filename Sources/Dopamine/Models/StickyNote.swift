@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import Carbon.HIToolbox
 
 enum ScreenEdge: String, Codable, CaseIterable, Identifiable {
     case right, left, top, bottom
@@ -157,6 +158,72 @@ struct StickyNote: Identifiable, Codable, Equatable {
     }
 }
 
+struct HotKeyBinding: Codable, Equatable, Sendable {
+    var key: String
+    var keyCode: UInt32?
+    var carbonModifiers: UInt32
+
+    init(key: String, keyCode: UInt32? = nil, carbonModifiers: UInt32) {
+        self.key = key.lowercased()
+        self.keyCode = keyCode
+        self.carbonModifiers = carbonModifiers
+    }
+
+    var isOptionLetterOnly: Bool {
+        let mask = carbonModifiers & UInt32(cmdKey | optionKey | controlKey | shiftKey)
+        return mask == UInt32(optionKey) && key.count == 1 && key.first?.isLetter == true
+    }
+
+    var displayLabel: String {
+        var parts: [String] = []
+        if (carbonModifiers & UInt32(controlKey)) != 0 { parts.append("Ctrl") }
+        if (carbonModifiers & UInt32(optionKey)) != 0 { parts.append("Option") }
+        if (carbonModifiers & UInt32(shiftKey)) != 0 { parts.append("Shift") }
+        if (carbonModifiers & UInt32(cmdKey)) != 0 { parts.append("Cmd") }
+        parts.append(Self.displayKeyName(for: key))
+        return parts.joined(separator: " + ")
+    }
+
+    static func displayKeyName(for key: String) -> String {
+        switch key.lowercased() {
+        case " ", "space": return tr("shortcut.key.space")
+        case "return", "enter": return "Return"
+        case "tab": return "Tab"
+        case "escape", "esc": return tr("shortcut.escape")
+        default: return key.uppercased()
+        }
+    }
+}
+
+struct ShortcutSettings: Codable, Equatable, Sendable {
+    var toggleDrawer: HotKeyBinding
+    var dictation: HotKeyBinding
+    var newNote: HotKeyBinding
+
+    static let `default` = ShortcutSettings(
+        toggleDrawer: HotKeyBinding(key: "a", keyCode: nil, carbonModifiers: UInt32(optionKey)),
+        dictation: HotKeyBinding(key: "space", keyCode: UInt32(kVK_Space), carbonModifiers: UInt32(controlKey | optionKey)),
+        newNote: HotKeyBinding(key: "n", keyCode: nil, carbonModifiers: UInt32(controlKey | optionKey))
+    )
+
+    init(
+        toggleDrawer: HotKeyBinding = ShortcutSettings.default.toggleDrawer,
+        dictation: HotKeyBinding = ShortcutSettings.default.dictation,
+        newNote: HotKeyBinding = ShortcutSettings.default.newNote
+    ) {
+        self.toggleDrawer = toggleDrawer
+        self.dictation = dictation
+        self.newNote = newNote
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        toggleDrawer = try container.decodeIfPresent(HotKeyBinding.self, forKey: .toggleDrawer) ?? Self.default.toggleDrawer
+        dictation = try container.decodeIfPresent(HotKeyBinding.self, forKey: .dictation) ?? Self.default.dictation
+        newNote = try container.decodeIfPresent(HotKeyBinding.self, forKey: .newNote) ?? Self.default.newNote
+    }
+}
+
 struct AppSettings: Codable {
     var edge: ScreenEdge = .right
     var syncAppleNotes: Bool = false
@@ -169,9 +236,10 @@ struct AppSettings: Codable {
     var fontSize: Double = 13.5
     var language: AppLanguage = .system
     var appleGlassStyle: Bool = false
+    var shortcuts: ShortcutSettings = .default
 
     enum CodingKeys: String, CodingKey {
-        case edge, syncAppleNotes, syncAppleReminders, hoverToOpen, edgeRevealDelay, edgeHideDelay, pinnedAutoHideDelay, launchAtLogin, fontSize, language, appleGlassStyle
+        case edge, syncAppleNotes, syncAppleReminders, hoverToOpen, edgeRevealDelay, edgeHideDelay, pinnedAutoHideDelay, launchAtLogin, fontSize, language, appleGlassStyle, shortcuts
     }
 
     init() {}
@@ -193,6 +261,7 @@ struct AppSettings: Codable {
         fontSize = try container.decodeIfPresent(Double.self, forKey: .fontSize) ?? 13.5
         language = try container.decodeIfPresent(AppLanguage.self, forKey: .language) ?? .system
         appleGlassStyle = try container.decodeIfPresent(Bool.self, forKey: .appleGlassStyle) ?? false
+        shortcuts = try container.decodeIfPresent(ShortcutSettings.self, forKey: .shortcuts) ?? .default
     }
 }
 

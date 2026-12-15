@@ -6,6 +6,7 @@ import ServiceManagement
 
 extension Notification.Name {
     static let dopamineLanguageDidChange = Notification.Name("com.infinition.dopamine.languageDidChange")
+    static let dopamineShortcutsDidChange = Notification.Name("com.infinition.dopamine.shortcutsDidChange")
 }
 
 @MainActor
@@ -208,6 +209,17 @@ final class DopamineStore {
         guard edge.isVertical, settings.edge != edge else { return }
         settings.edge = edge
         persist()
+    }
+
+    func updateShortcuts(_ shortcuts: ShortcutSettings) {
+        guard settings.shortcuts != shortcuts else { return }
+        settings.shortcuts = shortcuts
+        persist()
+        NotificationCenter.default.post(name: .dopamineShortcutsDidChange, object: nil)
+    }
+
+    func resetShortcuts() {
+        updateShortcuts(.default)
     }
 
     func setLaunchAtLogin(_ enabled: Bool) {

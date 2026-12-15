@@ -20,6 +20,7 @@ struct DopamineMain {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let store = DopamineStore()
+    private let observerBag = NotificationObserverBag()
     private var edgeController: EdgePanelController?
     private var searchWindow: NSWindow?
     private var newNoteWindow: NSWindow?
@@ -37,7 +38,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         )
         registerGlobalHotKeys()
         store.refreshLaunchAtLoginStatus()
-        NotificationCenter.default.addObserver(
+
+        let langToken = NotificationCenter.default.addObserver(
             forName: .dopamineLanguageDidChange,
             object: nil,
             queue: .main
@@ -45,29 +47,53 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             MainActor.assumeIsolated {
                 self?.setupMainMenu()
                 self?.setupMenuBar()
+                self?.newNoteWindow?.title = tr("picker.title")
             }
         }
+        observerBag.add(langToken)
+
+        let shortcutToken = NotificationCenter.default.addObserver(
+            forName: .dopamineShortcutsDidChange,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.registerGlobalHotKeys()
+                self?.setupMenuBar()
+            }
+        }
+        observerBag.add(shortcutToken)
+
+        let layoutToken = DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name(kTISNotifySelectedKeyboardInputSourceChanged as String),
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.registerGlobalHotKeys()
+            }
+        }
+        observerBag.add(layoutToken, to: DistributedNotificationCenter.default())
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        GlobalHotKeyManager.shared.unregisterAll()
         store.flushPersist()
     }
 
     private func registerGlobalHotKeys() {
         let hk = GlobalHotKeyManager.shared
+        let shortcuts = store.settings.shortcuts
 
-        // Option + A : Toggle drawer
-        hk.register(id: 1, keyCode: UInt32(kVK_ANSI_A), modifiers: UInt32(optionKey)) { [weak self] in
+        hk.register(id: 1, binding: shortcuts.toggleDrawer) { [weak self] in
             self?.store.toggleDrawer()
         }
 
-        // Ctrl + Option + Space : Dictee vocale locale
-        hk.register(id: 2, keyCode: UInt32(kVK_Space), modifiers: UInt32(controlKey | optionKey)) { [weak self] in
+        hk.register(id: 2, binding: shortcuts.dictation) { [weak self] in
             self?.store.triggerGlobalDictation()
         }
 
-        // Ctrl + Option + N : Nouvelle note
-        hk.register(id: 3, keyCode: UInt32(kVK_ANSI_N), modifiers: UInt32(controlKey | optionKey)) { [weak self] in
+        hk.register(id: 3, binding: shortcuts.newNote) { [weak self] in
             self?.showNewNotePickerWindow()
         }
     }
@@ -119,11 +145,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             button.image = image
         }
 
+        let shortcuts = store.settings.shortcuts
         let menu = NSMenu()
-        let toggleItem = NSMenuItem(title: tr("menu.toggle_drawer"), action: #selector(toggleAction), keyEquivalent: "")
+        let toggleItem = NSMenuItem(
+            title: tr("menu.toggle_drawer", shortcuts.toggleDrawer.displayLabel),
+            action: #selector(toggleAction),
+            keyEquivalent: ""
+        )
         toggleItem.target = self
         menu.addItem(toggleItem)
-        let newNoteItem = NSMenuItem(title: tr("menu.new_note"), action: #selector(newNoteAction), keyEquivalent: "n")
+        let newNoteItem = NSMenuItem(
+            title: tr("menu.new_note", shortcuts.newNote.displayLabel),
+            action: #selector(newNoteAction),
+            keyEquivalent: ""
+        )
         newNoteItem.target = self
         menu.addItem(newNoteItem)
         let searchItem = NSMenuItem(title: tr("menu.search_settings"), action: #selector(openSearchAction), keyEquivalent: ",")
@@ -201,6 +236,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         window.center()
         window.isReleasedWhenClosed = false
         window.contentView = NSHostingView(rootView: view)
+        let closeToken = NotificationCenter.default.addObserver(
+            forName: NSWindow.willCloseNotification,
+            object: window,
+            queue: .main
+        ) { [weak self, weak window] _ in
+            MainActor.assumeIsolated {
+                if self?.newNoteWindow === window {
+                    self?.newNoteWindow = nil
+                }
+            }
+        }
+        observerBag.add(closeToken)
         window.makeKeyAndOrderFront(nil)
         NSApp.activate()
         newNoteWindow = window

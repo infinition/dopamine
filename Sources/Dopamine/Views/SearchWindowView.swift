@@ -1,4 +1,6 @@
 import SwiftUI
+import AppKit
+import Carbon.HIToolbox
 
 enum SidebarSection: String, CaseIterable, Identifiable {
     case search = "sidebar.search"
@@ -252,15 +254,147 @@ struct SearchWindowView: View {
     private var shortcutsView: some View {
         Form {
             Section(tr("shortcuts.global.section")) {
-                LabeledContent(tr("shortcuts.toggle"), value: tr("shortcut.option_a"))
-                LabeledContent(tr("shortcuts.dictation"), value: tr("shortcut.dictation"))
-                LabeledContent(tr("shortcuts.new_note"), value: tr("shortcut.new_note"))
+                ShortcutRecorderRow(
+                    title: tr("shortcuts.toggle"),
+                    binding: store.settings.shortcuts.toggleDrawer
+                ) { updated in
+                    var shortcuts = store.settings.shortcuts
+                    shortcuts.toggleDrawer = updated
+                    store.updateShortcuts(shortcuts)
+                }
+
+                ShortcutRecorderRow(
+                    title: tr("shortcuts.dictation"),
+                    binding: store.settings.shortcuts.dictation
+                ) { updated in
+                    var shortcuts = store.settings.shortcuts
+                    shortcuts.dictation = updated
+                    store.updateShortcuts(shortcuts)
+                }
+
+                ShortcutRecorderRow(
+                    title: tr("shortcuts.new_note"),
+                    binding: store.settings.shortcuts.newNote
+                ) { updated in
+                    var shortcuts = store.settings.shortcuts
+                    shortcuts.newNote = updated
+                    store.updateShortcuts(shortcuts)
+                }
+
+                if store.settings.shortcuts.toggleDrawer.isOptionLetterOnly ||
+                    store.settings.shortcuts.dictation.isOptionLetterOnly ||
+                    store.settings.shortcuts.newNote.isOptionLetterOnly {
+                    Text(tr("shortcuts.option_warning"))
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
+
+                HStack {
+                    Spacer()
+                    Button(tr("shortcuts.reset")) {
+                        store.resetShortcuts()
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                }
             }
             Section(tr("shortcuts.editor.section")) {
                 LabeledContent(tr("shortcuts.formatting"), value: tr("shortcut.format"))
+                LabeledContent(tr("shortcuts.strikethrough"), value: tr("shortcut.strikethrough"))
+                LabeledContent(tr("shortcuts.close_drawer"), value: tr("shortcut.escape"))
             }
         }
         .formStyle(.grouped)
         .padding()
+    }
+}
+
+private struct ShortcutRecorderRow: View {
+    let title: String
+    let binding: HotKeyBinding
+    let onChange: (HotKeyBinding) -> Void
+
+    @State private var isRecording = false
+    @State private var monitor: Any?
+
+    var body: some View {
+        HStack {
+            Text(title)
+            Spacer()
+            if isRecording {
+                Text(tr("shortcuts.press_keys"))
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(.orange)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(Color.orange.opacity(0.16), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                Button(tr("shortcuts.cancel")) {
+                    stopRecording()
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            } else {
+                Text(binding.displayLabel)
+                    .font(.system(size: 12, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                Button(tr("shortcuts.record")) {
+                    startRecording()
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
+        }
+        .onDisappear {
+            stopRecording()
+        }
+    }
+
+    private func startRecording() {
+        stopRecording()
+        isRecording = true
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            if event.keyCode == UInt16(kVK_Escape) {
+                stopRecording()
+                return nil
+            }
+            let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
+            let carbonMods = GlobalHotKeyManager.carbonModifiers(from: modifiers)
+            let hasPrimaryModifier = modifiers.contains(.command) || modifiers.contains(.option) || modifiers.contains(.control)
+            guard hasPrimaryModifier else { return nil }
+
+            let keyName: String
+            if event.keyCode == UInt16(kVK_Space) {
+                keyName = "space"
+            } else if event.keyCode == UInt16(kVK_Return) {
+                keyName = "return"
+            } else if event.keyCode == UInt16(kVK_Tab) {
+                keyName = "tab"
+            } else if let chars = event.charactersIgnoringModifiers?.trimmingCharacters(in: .whitespacesAndNewlines),
+                      !chars.isEmpty {
+                keyName = chars.lowercased()
+            } else {
+                return nil
+            }
+
+            let updated = HotKeyBinding(
+                key: keyName,
+                keyCode: UInt32(event.keyCode),
+                carbonModifiers: carbonMods
+            )
+            stopRecording()
+            onChange(updated)
+            return nil
+        }
+    }
+
+    private func stopRecording() {
+        if let monitor {
+            NSEvent.removeMonitor(monitor)
+            self.monitor = nil
+        }
+        isRecording = false
     }
 }

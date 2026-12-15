@@ -3,8 +3,8 @@
   "edge.left": "Left",
   "edge.top": "Top",
   "edge.bottom": "Bottom",
-  "menu.toggle_drawer": "Open / Close Drawer (Option+A)",
-  "menu.new_note": "New Note (Ctrl+Option+N)",
+  "menu.toggle_drawer": "Open / Close Drawer (%@)",
+  "menu.new_note": "New Note (%@)",
   "menu.search_settings": "Search & Settings...",
   "menu.quit": "Quit Dopamine",
   "menu.edit": "Edit",
@@ -140,5 +140,15 @@
   "dictation.error.speech_denied": "Speech recognition permission denied. Enable Dopamine in System Settings.",
   "dictation.error.mic_denied": "Microphone permission denied. Enable Dopamine in System Settings.",
   "dictation.error.unavailable": "Speech recognizer is currently unavailable for this language.",
-  "dictation.error.audio_failed": "Could not start the microphone audio session."
+  "dictation.error.audio_failed": "Could not start the microphone audio session.",
+  "shortcuts.record": "Change",
+  "shortcuts.press_keys": "Press shortcut...",
+  "shortcuts.cancel": "Cancel",
+  "shortcuts.reset": "Reset defaults",
+  "shortcuts.option_warning": "Tip: Option + letter shortcuts can override special characters in other apps. Adding Ctrl or Cmd avoids conflicts.",
+  "shortcuts.strikethrough": "Strikethrough",
+  "shortcuts.close_drawer": "Close drawer",
+  "shortcut.strikethrough": "Cmd + Shift + X",
+  "shortcut.escape": "Esc",
+  "shortcut.key.space": "Space"
 }

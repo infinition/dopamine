@@ -3,8 +3,8 @@
   "edge.left": "Gauche",
   "edge.top": "Haut",
   "edge.bottom": "Bas",
-  "menu.toggle_drawer": "Ouvrir / Fermer le tiroir (Option+A)",
-  "menu.new_note": "Nouvelle note (Ctrl+Option+N)",
+  "menu.toggle_drawer": "Ouvrir / Fermer le tiroir (%@)",
+  "menu.new_note": "Nouvelle note (%@)",
   "menu.search_settings": "Rechercher et réglages...",
   "menu.quit": "Quitter Dopamine",
   "menu.edit": "Édition",
@@ -140,5 +140,15 @@
   "dictation.error.speech_denied": "Autorisation de reconnaissance vocale refusée. Activez Dopamine dans Réglages Système.",
   "dictation.error.mic_denied": "Autorisation du microphone refusée. Activez Dopamine dans Réglages Système.",
   "dictation.error.unavailable": "La reconnaissance vocale est indisponible pour cette langue.",
-  "dictation.error.audio_failed": "Impossible de démarrer la capture audio du microphone."
+  "dictation.error.audio_failed": "Impossible de démarrer la capture audio du microphone.",
+  "shortcuts.record": "Modifier",
+  "shortcuts.press_keys": "Appuyez sur le raccourci...",
+  "shortcuts.cancel": "Annuler",
+  "shortcuts.reset": "Rétablir par défaut",
+  "shortcuts.option_warning": "Astuce : les raccourcis Option + lettre peuvent masquer des caractères spéciaux dans d'autres apps. Ajouter Ctrl ou Cmd évite les conflits.",
+  "shortcuts.strikethrough": "Barré",
+  "shortcuts.close_drawer": "Fermer le tiroir",
+  "shortcut.strikethrough": "Cmd + Maj + X",
+  "shortcut.escape": "Échap",
+  "shortcut.key.space": "Espace"
 }
