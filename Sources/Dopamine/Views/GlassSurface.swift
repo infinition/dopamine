@@ -11,6 +11,7 @@ struct GlassShapeFill<S: Shape>: View {
     var interactive: Bool = false
 
     var body: some View {
+        #if compiler(>=6.2)
         if #available(macOS 26.0, *) {
             shape
                 .fill(tint.opacity(glassFillOpacity))
@@ -18,8 +19,12 @@ struct GlassShapeFill<S: Shape>: View {
         } else {
             shape.fill(fallback)
         }
+        #else
+        shape.fill(fallback)
+        #endif
     }
 
+    #if compiler(>=6.2)
     @available(macOS 26.0, *)
     private var glass: Glass {
         var value: Glass = .regular
@@ -31,6 +36,7 @@ struct GlassShapeFill<S: Shape>: View {
         }
         return value
     }
+    #endif
 }
 
 /// Fond du tiroir de note en style Apple Glass.
@@ -43,26 +49,34 @@ struct GlassPanelBackground: View {
     }
 
     var body: some View {
+        #if compiler(>=6.2)
         if #available(macOS 26.0, *) {
             shape
                 .fill(Color.black.opacity(0.10))
                 .glassEffect(.regular.tint(accent.opacity(0.12)), in: shape)
         } else {
-            ZStack {
-                VisualEffectBlur(material: .underWindowBackground, blendingMode: .behindWindow)
-                accent.opacity(0.10)
-                LinearGradient(
-                    colors: [
-                        Color.white.opacity(0.12),
-                        Color.white.opacity(0.03),
-                        Color.black.opacity(0.16)
-                    ],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-            }
-            .clipShape(shape)
-            .overlay(shape.stroke(Color.white.opacity(0.16), lineWidth: 1))
+            fallbackView
         }
+        #else
+        fallbackView
+        #endif
+    }
+
+    private var fallbackView: some View {
+        ZStack {
+            VisualEffectBlur(material: .underWindowBackground, blendingMode: .behindWindow)
+            accent.opacity(0.10)
+            LinearGradient(
+                colors: [
+                    Color.white.opacity(0.12),
+                    Color.white.opacity(0.03),
+                    Color.black.opacity(0.16)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        }
+        .clipShape(shape)
+        .overlay(shape.stroke(Color.white.opacity(0.16), lineWidth: 1))
     }
 }
