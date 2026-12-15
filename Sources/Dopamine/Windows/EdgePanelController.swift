@@ -14,6 +14,7 @@ final class NonActivatingEdgePanel: NSPanel {
     }
 }
 
+@MainActor
 final class EdgePanelController {
     let panel: NonActivatingEdgePanel
     private let store: DopamineStore
@@ -328,10 +329,12 @@ final class EdgePanelController {
                     }
                 } else if revealWorkItem == nil {
                     let item = DispatchWorkItem { [weak self] in
-                        guard let self, self.pointerInside, !self.store.isDrawerOpen, !self.store.isRailHovered else { return }
-                        self.revealWorkItem = nil
-                        withAnimation(.spring(response: 0.22, dampingFraction: 0.86)) {
-                            self.store.isRailHovered = true
+                        MainActor.assumeIsolated {
+                            guard let self, self.pointerInside, !self.store.isDrawerOpen, !self.store.isRailHovered else { return }
+                            self.revealWorkItem = nil
+                            withAnimation(.spring(response: 0.22, dampingFraction: 0.86)) {
+                                self.store.isRailHovered = true
+                            }
                         }
                     }
                     revealWorkItem = item
@@ -356,19 +359,21 @@ final class EdgePanelController {
         closeGeneration &+= 1
         let generation = closeGeneration
         let item = DispatchWorkItem { [weak self] in
-            guard let self, self.closeGeneration == generation else { return }
-            guard !self.pointerIsInside(NSEvent.mouseLocation) else {
-                self.pointerInside = true
-                self.closeWorkItem = nil
-                return
-            }
-            self.closeWorkItem = nil
-            if self.store.isRailHovered {
-                withAnimation(.spring(response: 0.22, dampingFraction: 0.86)) {
-                    self.store.isRailHovered = false
+            MainActor.assumeIsolated {
+                guard let self, self.closeGeneration == generation else { return }
+                guard !self.pointerIsInside(NSEvent.mouseLocation) else {
+                    self.pointerInside = true
+                    self.closeWorkItem = nil
+                    return
                 }
+                self.closeWorkItem = nil
+                if self.store.isRailHovered {
+                    withAnimation(.spring(response: 0.22, dampingFraction: 0.86)) {
+                        self.store.isRailHovered = false
+                    }
+                }
+                self.store.closeDrawerIfUnpinned()
             }
-            self.store.closeDrawerIfUnpinned()
         }
         closeWorkItem = item
         if delay <= 0.001 {
@@ -384,8 +389,10 @@ final class EdgePanelController {
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            self?.reposition(animated: false)
-            self?.refreshHoverState()
+            MainActor.assumeIsolated {
+                self?.reposition(animated: false)
+                self?.refreshHoverState()
+            }
         }
 
         NSWorkspace.shared.notificationCenter.addObserver(
@@ -393,8 +400,10 @@ final class EdgePanelController {
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            self?.panel.orderFrontRegardless()
-            self?.reposition(animated: false)
+            MainActor.assumeIsolated {
+                self?.panel.orderFrontRegardless()
+                self?.reposition(animated: false)
+            }
         }
     }
 }

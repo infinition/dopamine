@@ -216,7 +216,7 @@ struct SearchWindowView: View {
             Section(tr("shortcuts.global.section")) {
                 LabeledContent(tr("shortcuts.toggle"), value: tr("shortcut.option_a"))
                 LabeledContent(tr("shortcuts.dictation"), value: tr("shortcut.dictation"))
-                LabeledContent(tr("shortcuts.new_note"), value: tr("shortcut.option_n"))
+                LabeledContent(tr("shortcuts.new_note"), value: tr("shortcut.new_note"))
             }
             Section(tr("shortcuts.editor.section")) {
                 LabeledContent(tr("shortcuts.formatting"), value: tr("shortcut.format"))

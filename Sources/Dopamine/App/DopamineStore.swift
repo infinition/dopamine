@@ -8,6 +8,7 @@ extension Notification.Name {
     static let dopamineLanguageDidChange = Notification.Name("com.infinition.dopamine.languageDidChange")
 }
 
+@MainActor
 @Observable
 final class DopamineStore {
     var notes: [StickyNote] = []
@@ -27,6 +28,11 @@ final class DopamineStore {
     private let remindersSync = RemindersSync()
 
     private var debounceTasks: [UUID: Task<Void, Never>] = [:]
+    private var pendingPersistTask: Task<Void, Never>?
+    private var hasPendingPersist = false
+    private let persistDebounce: Duration = .milliseconds(500)
+    private(set) var vaultLoadError: VaultError?
+    private(set) var lastPersistError: VaultError?
     private var notesSyncTask: Task<Void, Never>?
     private var nextDueTimer: Timer?
     private var isSystemAsleep: Bool = false
@@ -50,32 +56,36 @@ final class DopamineStore {
     }
 
     init() {
-        let hadVault = vault.hasExistingVault
-        let loaded = vault.load()
-        if let loaded {
-            self.notes = loaded.notes
-            self.settings = loaded.settings
-        }
-        L10n.shared.setLanguage(settings.language)
+        do {
+            let loaded = try vault.load()
+            if let loaded {
+                self.notes = loaded.notes
+                self.settings = loaded.settings
+            }
+            L10n.shared.setLanguage(settings.language)
 
-        if loaded == nil && !hadVault {
-            self.notes = [
-                StickyNote(
-                    title: tr("seed.quick.title"),
-                    body: tr("seed.quick.body"),
-                    accent: .amber
-                ),
-                StickyNote(
-                    title: tr("seed.todos.title"),
-                    tasks: [
-                        TaskItem(title: tr("seed.todos.task1")),
-                        TaskItem(title: tr("seed.todos.task2"))
-                    ],
-                    accent: .cobalt
-                ),
-                StickyNote(title: tr("seed.ideas.title"), body: "", accent: .emerald)
-            ]
-            persist()
+            if loaded == nil {
+                self.notes = [
+                    StickyNote(
+                        title: tr("seed.quick.title"),
+                        body: tr("seed.quick.body"),
+                        accent: .amber
+                    ),
+                    StickyNote(
+                        title: tr("seed.todos.title"),
+                        tasks: [
+                            TaskItem(title: tr("seed.todos.task1")),
+                            TaskItem(title: tr("seed.todos.task2"))
+                        ],
+                        accent: .cobalt
+                    ),
+                    StickyNote(title: tr("seed.ideas.title"), body: "", accent: .emerald)
+                ]
+                persist()
+            }
+        } catch {
+            vaultLoadError = error as? VaultError ?? .readFailed
+            L10n.shared.setLanguage(settings.language)
         }
 
         observePowerState()
@@ -86,7 +96,36 @@ final class DopamineStore {
     }
 
     func persist() {
-        vault.save(VaultPayload(notes: notes, settings: settings))
+        guard vaultLoadError == nil else { return }
+        hasPendingPersist = true
+        pendingPersistTask?.cancel()
+        pendingPersistTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            try? await Task.sleep(for: self.persistDebounce)
+            guard !Task.isCancelled else { return }
+            self.writeVaultNow()
+        }
+    }
+
+    func flushPersist() {
+        pendingPersistTask?.cancel()
+        pendingPersistTask = nil
+        guard hasPendingPersist else { return }
+        writeVaultNow()
+    }
+
+    private func writeVaultNow() {
+        pendingPersistTask?.cancel()
+        pendingPersistTask = nil
+        guard vaultLoadError == nil, hasPendingPersist else { return }
+        hasPendingPersist = false
+        do {
+            try vault.save(VaultPayload(notes: notes, settings: settings))
+            lastPersistError = nil
+        } catch {
+            lastPersistError = error as? VaultError
+            hasPendingPersist = true
+        }
     }
 
     func setLanguage(_ language: AppLanguage) {
@@ -219,7 +258,9 @@ final class DopamineStore {
         pullProgress = 0
         pullStartTime = Date()
         let timer = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
-            self?.advancePull(id)
+            MainActor.assumeIsolated {
+                self?.advancePull(id)
+            }
         }
         timer.tolerance = 0.008
         RunLoop.main.add(timer, forMode: .common)
@@ -256,7 +297,9 @@ final class DopamineStore {
         }
         guard let targetID = activeNoteID else { return }
         voice.toggle { [weak self] transcript in
-            self?.appendTranscript(transcript, to: targetID)
+            Task { @MainActor in
+                self?.appendTranscript(transcript, to: targetID)
+            }
         }
     }
 
@@ -520,9 +563,11 @@ final class DopamineStore {
         let interval = max(1.0, earliest.timeIntervalSince(now))
 
         let timer = Timer(timeInterval: interval, repeats: false) { [weak self] _ in
-            guard let self else { return }
-            self.dueEvaluationTick += 1
-            self.scheduleNextDueTimer()
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.dueEvaluationTick += 1
+                self.scheduleNextDueTimer()
+            }
         }
         timer.tolerance = min(5.0, interval * 0.1)
         RunLoop.main.add(timer, forMode: .common)
@@ -687,7 +732,7 @@ final class DopamineStore {
         if let appleID = note.appleNoteID {
             switch await notesSync.fetchPlainTextStatus(noteID: appleID) {
             case .notFound:
-                deleteNote(id)
+                archiveMissingAppleNote(id: id)
                 return
             case .failed:
                 return
@@ -734,6 +779,18 @@ final class DopamineStore {
     }
 
     @MainActor
+    private func archiveMissingAppleNote(id: UUID) {
+        guard let idx = notes.firstIndex(where: { $0.id == id }) else { return }
+        debounceTasks[id]?.cancel()
+        debounceTasks[id] = nil
+        notes[idx].appleNoteID = nil
+        notes[idx].lastSyncedBodyHash = nil
+        notes[idx].lastSyncedTitleHash = nil
+        notes[idx].conflict = nil
+        archiveNote(id)
+    }
+
+    @MainActor
     private func pullSingleAppleNote(id: UUID) async {
         guard let idx = notes.firstIndex(where: { $0.id == id }),
               let appleID = notes[idx].appleNoteID else { return }
@@ -741,7 +798,7 @@ final class DopamineStore {
         let status = await notesSync.fetchPlainTextStatus(noteID: appleID)
         switch status {
         case .notFound:
-            deleteNote(id)
+            archiveMissingAppleNote(id: id)
             return
         case .failed:
             return
@@ -772,12 +829,16 @@ final class DopamineStore {
     private func observePowerState() {
         let ws = NSWorkspace.shared.notificationCenter
         ws.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
-            self?.isSystemAsleep = true
+            MainActor.assumeIsolated {
+                self?.isSystemAsleep = true
+            }
         }
         ws.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
-            self?.isSystemAsleep = false
-            self?.dueEvaluationTick += 1
-            self?.scheduleNextDueTimer()
+            MainActor.assumeIsolated {
+                self?.isSystemAsleep = false
+                self?.dueEvaluationTick += 1
+                self?.scheduleNextDueTimer()
+            }
         }
     }
 }

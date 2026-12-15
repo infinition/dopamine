@@ -3,6 +3,7 @@ import AppKit
 import Carbon.HIToolbox
 
 @main
+@MainActor
 struct DopamineMain {
     private static var delegate: AppDelegate?
 
@@ -16,6 +17,7 @@ struct DopamineMain {
     }
 }
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let store = DopamineStore()
     private var edgeController: EdgePanelController?
@@ -40,9 +42,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            self?.setupMainMenu()
-            self?.setupMenuBar()
+            MainActor.assumeIsolated {
+                self?.setupMainMenu()
+                self?.setupMenuBar()
+            }
         }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        store.flushPersist()
     }
 
     private func registerGlobalHotKeys() {
@@ -58,8 +66,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self?.store.triggerGlobalDictation()
         }
 
-        // Option + N : Nouvelle note
-        hk.register(id: 3, keyCode: UInt32(kVK_ANSI_N), modifiers: UInt32(optionKey)) { [weak self] in
+        // Ctrl + Option + N : Nouvelle note
+        hk.register(id: 3, keyCode: UInt32(kVK_ANSI_N), modifiers: UInt32(controlKey | optionKey)) { [weak self] in
             self?.showNewNotePickerWindow()
         }
     }
@@ -194,14 +202,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         window.isReleasedWhenClosed = false
         window.contentView = NSHostingView(rootView: view)
         window.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        NSApp.activate()
         newNoteWindow = window
     }
 
     private func showSearchWindow() {
         if let existing = searchWindow {
             existing.makeKeyAndOrderFront(nil)
-            NSApp.activate(ignoringOtherApps: true)
+            NSApp.activate()
             return
         }
 
@@ -219,7 +227,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         window.isReleasedWhenClosed = false
         window.contentView = NSHostingView(rootView: view)
         window.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        NSApp.activate()
         searchWindow = window
     }
 }

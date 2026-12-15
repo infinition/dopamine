@@ -2,6 +2,7 @@ import XCTest
 import AppKit
 @testable import Dopamine
 
+@MainActor
 final class ModelAndEditorTests: XCTestCase {
     func testLegacyTaskWithoutPriorityDecodes() throws {
         let json = """
@@ -83,6 +84,37 @@ final class ModelAndEditorTests: XCTestCase {
         textView.toggleStrikethrough()
         let strike = textView.textStorage?.attribute(.strikethroughStyle, at: 0, effectiveRange: nil) as? Int
         XCTAssertEqual(strike, NSUnderlineStyle.single.rawValue)
+    }
+
+    func testToggleFontTraitPreservesMixedFonts() {
+        let textView = RichTextView(frame: NSRect(x: 0, y: 0, width: 240, height: 120))
+        let manager = NSFontManager.shared
+        let regular = NSFont.systemFont(ofSize: 12)
+        let italic = manager.convert(NSFont.systemFont(ofSize: 18), toHaveTrait: .italicFontMask)
+        let source = NSMutableAttributedString(string: "First", attributes: [.font: regular])
+        source.append(NSAttributedString(string: "Second", attributes: [.font: italic]))
+        textView.textStorage?.setAttributedString(source)
+        textView.setSelectedRange(NSRange(location: 0, length: source.length))
+
+        textView.toggleFontTrait(.boldFontMask)
+
+        let first = textView.textStorage?.attribute(.font, at: 0, effectiveRange: nil) as? NSFont
+        let second = textView.textStorage?.attribute(.font, at: 6, effectiveRange: nil) as? NSFont
+        XCTAssertEqual(first?.pointSize, 12)
+        XCTAssertEqual(second?.pointSize, 18)
+        XCTAssertTrue(manager.traits(of: first!).contains(.boldFontMask))
+        XCTAssertTrue(manager.traits(of: second!).contains(.boldFontMask))
+        XCTAssertTrue(manager.traits(of: second!).contains(.italicFontMask))
+
+        textView.toggleFontTrait(.boldFontMask)
+
+        let unboldFirst = textView.textStorage?.attribute(.font, at: 0, effectiveRange: nil) as? NSFont
+        let unboldSecond = textView.textStorage?.attribute(.font, at: 6, effectiveRange: nil) as? NSFont
+        XCTAssertEqual(unboldFirst?.pointSize, 12)
+        XCTAssertEqual(unboldSecond?.pointSize, 18)
+        XCTAssertFalse(manager.traits(of: unboldFirst!).contains(.boldFontMask))
+        XCTAssertFalse(manager.traits(of: unboldSecond!).contains(.boldFontMask))
+        XCTAssertTrue(manager.traits(of: unboldSecond!).contains(.italicFontMask))
     }
 
     func testListToggleOnSingleParagraphKeepsOthers() {

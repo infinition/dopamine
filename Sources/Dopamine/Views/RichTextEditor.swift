@@ -445,20 +445,32 @@ final class RichTextView: NSTextView {
         let manager = NSFontManager.shared
         let baseFont = currentFont(at: range.location)
         let hasTrait = manager.traits(of: baseFont).contains(trait)
-        let newFont: NSFont
-        if hasTrait {
-            newFont = manager.convert(baseFont, toNotHaveTrait: trait)
-        } else {
-            newFont = manager.convert(baseFont, toHaveTrait: trait)
+
+        func converted(_ font: NSFont) -> NSFont {
+            if hasTrait {
+                return manager.convert(font, toNotHaveTrait: trait)
+            }
+            return manager.convert(font, toHaveTrait: trait)
         }
 
-        if range.length > 0 {
-            if shouldChangeText(in: range, replacementString: nil) {
-                textStorage?.addAttribute(.font, value: newFont, range: range)
-                didChangeText()
+        let typingFont = converted(baseFont)
+
+        if range.length > 0,
+           let storage = textStorage,
+           shouldChangeText(in: range, replacementString: nil) {
+            var replacements: [(range: NSRange, font: NSFont)] = []
+            storage.enumerateAttribute(.font, in: range, options: []) { value, subrange, _ in
+                let font = (value as? NSFont) ?? baseFont
+                replacements.append((subrange, converted(font)))
             }
+            storage.beginEditing()
+            for replacement in replacements {
+                storage.addAttribute(.font, value: replacement.font, range: replacement.range)
+            }
+            storage.endEditing()
+            didChangeText()
         }
-        typingAttributes[.font] = newFont
+        typingAttributes[.font] = typingFont
     }
 
     func toggleUnderline() {
@@ -885,15 +897,49 @@ struct RichTextEditor: NSViewRepresentable {
         if controller?.textView !== textView {
             controller?.textView = textView
         }
-        if context.coordinator.noteID != noteID {
-            context.coordinator.noteID = noteID
-            context.coordinator.isEditing = false
+        let coordinator = context.coordinator
+        if coordinator.noteID != noteID {
+            coordinator.noteID = noteID
+            coordinator.pendingOwnText = nil
+            coordinator.lastSeenPlainText = plainText
             if loadContent(into: textView) {
-                context.coordinator.publish(from: textView)
+                coordinator.publish(from: textView)
             }
             return
         }
-        if context.coordinator.isEditing { return }
+
+        var isExternalUpdate = false
+        if let pending = coordinator.pendingOwnText {
+            if plainText == pending {
+                coordinator.pendingOwnText = nil
+                coordinator.lastSeenPlainText = plainText
+                return
+            }
+            if plainText == coordinator.lastSeenPlainText {
+                return
+            }
+            coordinator.pendingOwnText = nil
+            coordinator.lastSeenPlainText = plainText
+            isExternalUpdate = plainText != textView.string
+        } else {
+            let changed = plainText != coordinator.lastSeenPlainText
+            coordinator.lastSeenPlainText = plainText
+            isExternalUpdate = changed && plainText != textView.string
+        }
+
+        if isExternalUpdate {
+            let selection = textView.selectedRange()
+            let wasFirstResponder = textView.window?.firstResponder === textView
+            loadContent(into: textView)
+            if wasFirstResponder {
+                let newLength = (textView.string as NSString).length
+                let location = min(selection.location, newLength)
+                let length = min(selection.length, newLength - location)
+                textView.setSelectedRange(NSRange(location: location, length: length))
+            }
+            coordinator.scheduleLinkDetection(on: textView)
+            return
+        }
         if textView.string != plainText {
             loadContent(into: textView)
         } else if rtfData == nil,
@@ -922,25 +968,26 @@ struct RichTextEditor: NSViewRepresentable {
     }
 
     final class Coordinator: NSObject, NSTextViewDelegate {
+        private static let linkDetector = try? NSDataDetector(
+            types: NSTextCheckingResult.CheckingType.link.rawValue
+        )
+
         var parent: RichTextEditor
-        var isEditing = false
         var noteID: UUID?
+        var lastSeenPlainText: String
+        var pendingOwnText: String?
+        private var linkDetectionWorkItem: DispatchWorkItem?
+        private var isApplyingLinkDetection = false
 
         init(_ parent: RichTextEditor) {
             self.parent = parent
-        }
-
-        func textDidBeginEditing(_ notification: Notification) {
-            isEditing = true
-        }
-
-        func textDidEndEditing(_ notification: Notification) {
-            isEditing = false
+            self.lastSeenPlainText = parent.plainText
         }
 
         func textDidChange(_ notification: Notification) {
-            guard let textView = notification.object as? NSTextView else { return }
-            applyLinkDetection(to: textView)
+            guard !isApplyingLinkDetection,
+                  let textView = notification.object as? NSTextView else { return }
+            scheduleLinkDetection(on: textView)
             publish(from: textView)
         }
 
@@ -948,21 +995,32 @@ struct RichTextEditor: NSViewRepresentable {
             let text = textView.string
             let fullRange = NSRange(location: 0, length: textView.attributedString().length)
             let rtf = textView.rtf(from: fullRange)
+            pendingOwnText = text
             DispatchQueue.main.async {
                 self.parent.plainText = text
                 self.parent.rtfData = rtf
             }
         }
 
+        func scheduleLinkDetection(on textView: NSTextView) {
+            linkDetectionWorkItem?.cancel()
+            let item = DispatchWorkItem { [weak self, weak textView] in
+                guard let self, let textView else { return }
+                self.applyLinkDetection(to: textView)
+            }
+            linkDetectionWorkItem = item
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.18, execute: item)
+        }
+
         private func applyLinkDetection(to textView: NSTextView) {
-            guard let storage = textView.textStorage else { return }
+            guard let storage = textView.textStorage,
+                  let detector = Self.linkDetector else { return }
             let text = storage.string
             let fullRange = NSRange(location: 0, length: (text as NSString).length)
-            guard fullRange.length > 0,
-                  let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else {
-                return
-            }
+            guard fullRange.length > 0 else { return }
             let matches = detector.matches(in: text, options: [], range: fullRange)
+            isApplyingLinkDetection = true
+            defer { isApplyingLinkDetection = false }
             storage.beginEditing()
             storage.removeAttribute(.link, range: fullRange)
             for match in matches {
@@ -971,6 +1029,7 @@ struct RichTextEditor: NSViewRepresentable {
                 }
             }
             storage.endEditing()
+            publish(from: textView)
         }
     }
 }

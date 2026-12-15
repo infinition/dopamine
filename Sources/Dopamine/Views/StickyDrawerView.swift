@@ -343,7 +343,9 @@ struct StickyDrawerView: View {
 
                 Button {
                     store.voice.toggle { transcript in
-                        store.appendTranscript(transcript, to: current.id)
+                        Task { @MainActor in
+                            store.appendTranscript(transcript, to: current.id)
+                        }
                     }
                 } label: {
                     Image(systemName: store.voice.isRecording ? "waveform.circle.fill" : "mic.circle.fill")

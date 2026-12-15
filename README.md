@@ -62,7 +62,7 @@ Data stays on the Mac in an AES-256-GCM vault whose key lives in the macOS Keych
 | --- | --- |
 | Open / close the drawer | `Option + A` |
 | Start / stop local dictation | `Ctrl + Option + Space` |
-| New note | `Option + N` |
+| New note | `Ctrl + Option + N` |
 | Bold / italic / underline | `Cmd + B` / `I` / `U` |
 | Strikethrough | `Cmd + Shift + X` |
 | Reveal tabs and pull a note | Move to the screen edge, then hold on a tab |
@@ -173,7 +173,7 @@ Les données restent sur le Mac dans un coffre AES-256-GCM dont la clé est stoc
 | --- | --- |
 | Ouvrir / fermer le tiroir | `Option + A` |
 | Démarrer / arrêter la dictée locale | `Ctrl + Option + Espace` |
-| Nouvelle note | `Option + N` |
+| Nouvelle note | `Ctrl + Option + N` |
 | Gras / italique / souligné | `Cmd + B` / `I` / `U` |
 | Barré | `Cmd + Shift + X` |
 | Afficher les languettes et tirer une note | Approcher le bord de l'écran, puis maintenir sur une languette |
