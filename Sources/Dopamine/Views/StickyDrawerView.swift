@@ -327,11 +327,14 @@ struct StickyDrawerView: View {
                     .padding(.top, 6)
 
                 RichTextEditor(
-                    plainText: bindingNote.body,
-                    rtfData: bindingNote.rtfData,
+                    plainText: current.body,
+                    rtfData: current.rtfData,
                     fontSize: store.settings.fontSize,
                     noteID: current.id,
-                    controller: editor
+                    controller: editor,
+                    onCommit: { targetID, body, rtf in
+                        store.updateNoteContent(id: targetID, body: body, rtfData: rtf)
+                    }
                 )
                 .frame(maxWidth: .infinity, minHeight: 90, maxHeight: .infinity)
                 .padding(.horizontal, 12)

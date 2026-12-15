@@ -552,6 +552,15 @@ final class DopamineStore {
         scheduleNotesPush(for: copy.id)
     }
 
+    func updateNoteContent(id: UUID, body: String, rtfData: Data?) {
+        guard let idx = notes.firstIndex(where: { $0.id == id }) else { return }
+        if notes[idx].body == body && notes[idx].rtfData == rtfData { return }
+        var copy = notes[idx]
+        copy.body = body
+        copy.rtfData = rtfData
+        updateNote(copy)
+    }
+
     func addQuickReminder(to noteID: UUID, title: String, due: Date) {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty,

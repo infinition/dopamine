@@ -356,6 +356,8 @@ final class RichTextView: NSTextView {
                 if handleListReturn() { return }
             } else if event.keyCode == 51 {
                 if handleListBackspace() { return }
+            } else if event.characters == " " {
+                if handleMarkdownListShortcut() { return }
             }
         }
         super.keyDown(with: event)
@@ -426,7 +428,10 @@ final class RichTextView: NSTextView {
         needsDisplay = true
     }
 
-    private func currentFont(at index: Int) -> NSFont {
+    private func currentFont(at index: Int, preferTypingAttributes: Bool = false) -> NSFont {
+        if preferTypingAttributes, let typingFont = typingAttributes[.font] as? NSFont {
+            return typingFont
+        }
         let length = textStorage?.length ?? 0
         if length > 0 {
             let safeIndex = min(max(index, 0), length - 1)
@@ -443,7 +448,7 @@ final class RichTextView: NSTextView {
     func toggleFontTrait(_ trait: NSFontTraitMask) {
         let range = selectedRange()
         let manager = NSFontManager.shared
-        let baseFont = currentFont(at: range.location)
+        let baseFont = currentFont(at: range.location, preferTypingAttributes: range.length == 0)
         let hasTrait = manager.traits(of: baseFont).contains(trait)
 
         func converted(_ font: NSFont) -> NSFont {
@@ -630,7 +635,11 @@ final class RichTextView: NSTextView {
         didChangeText()
         setSelectedRange(NSRange(location: mappedStart, length: max(0, mappedEnd - mappedStart)))
         syncTypingParagraphStyle(from: storage)
-        layoutManager?.invalidateDisplay(forCharacterRange: targetRange)
+        let safeInvalidation = NSRange(
+            location: min(targetRange.location, storage.length),
+            length: min(replacement.length, max(0, storage.length - min(targetRange.location, storage.length)))
+        )
+        layoutManager?.invalidateDisplay(forCharacterRange: safeInvalidation)
         needsDisplay = true
     }
 
@@ -685,18 +694,26 @@ final class RichTextView: NSTextView {
 
     private func removeListMarker(from paragraph: RichListSupport.Paragraph) {
         guard let storage = textStorage, let marker = paragraph.marker else { return }
+        let wasNumbered = marker.style == .numbered
         let markerRange = NSRange(location: paragraph.range.location, length: marker.length)
         guard shouldChangeText(in: markerRange, replacementString: "") else { return }
         storage.replaceCharacters(in: markerRange, with: "")
-        let remainingRange = NSRange(location: paragraph.range.location, length: paragraph.range.length - marker.length)
+        let remainingLength = max(0, min(paragraph.range.length - marker.length, storage.length - paragraph.range.location))
+        let remainingRange = NSRange(location: paragraph.range.location, length: remainingLength)
         if remainingRange.length > 0 {
             let plainStyle = RichListSupport.visibleParagraphStyle(from: paragraph.style, listStyle: nil)
             storage.addAttribute(.paragraphStyle, value: plainStyle, range: remainingRange)
         }
         didChangeText()
         setSelectedRange(NSRange(location: paragraph.range.location, length: 0))
+        if wasNumbered {
+            let nextParagraphLocation = paragraph.range.location + remainingLength
+            if nextParagraphLocation < storage.length {
+                renumberContiguousNumberedList(around: nextParagraphLocation)
+            }
+        }
         syncTypingParagraphStyle(from: storage)
-        layoutManager?.invalidateDisplay(forCharacterRange: paragraph.range)
+        layoutManager?.invalidateDisplay(forCharacterRange: remainingRange)
         needsDisplay = true
     }
 
@@ -739,7 +756,11 @@ final class RichTextView: NSTextView {
         guard shouldChangeText(in: selected, replacementString: insertion) else { return true }
         storage.replaceCharacters(in: selected, with: attributedInsertion)
         didChangeText()
-        setSelectedRange(NSRange(location: selected.location + attributedInsertion.length, length: 0))
+        let newCaret = selected.location + attributedInsertion.length
+        setSelectedRange(NSRange(location: newCaret, length: 0))
+        if marker.style == .numbered {
+            renumberContiguousNumberedList(around: paragraph.range.location)
+        }
         typingAttributes[.paragraphStyle] = paragraphStyle
         syncTypingParagraphStyle(from: storage)
         return true
@@ -753,6 +774,126 @@ final class RichTextView: NSTextView {
         guard context.caret == afterMarker else { return false }
         removeListMarker(from: paragraph)
         return true
+    }
+
+    @discardableResult
+    func handleMarkdownListShortcut() -> Bool {
+        guard let storage = textStorage, storage.length > 0 else { return false }
+        let selected = selectedRange()
+        guard selected.length == 0 else { return false }
+        let nsString = storage.string as NSString
+        let caret = min(max(selected.location, 0), nsString.length)
+        guard caret > 0 else { return false }
+        let probe = min(caret - 1, nsString.length - 1)
+        var start = 0
+        var end = 0
+        var contentsEnd = 0
+        nsString.getParagraphStart(&start, end: &end, contentsEnd: &contentsEnd, for: NSRange(location: probe, length: 0))
+        guard caret > start, caret <= contentsEnd else { return false }
+        guard RichListSupport.marker(in: nsString, paragraphStart: start, contentsEnd: contentsEnd) == nil else {
+            return false
+        }
+
+        let prefixRange = NSRange(location: start, length: caret - start)
+        let prefix = nsString.substring(with: prefixRange)
+
+        let targetStyle: RichListStyle
+        let markerText: String
+        switch prefix {
+        case "-", "*":
+            targetStyle = .bullet
+            markerText = RichListSupport.bulletMarker
+        case "1.":
+            targetStyle = .numbered
+            markerText = RichListSupport.markerString(for: .numbered, number: 1)
+        case "[]", "[ ]":
+            targetStyle = .checklist
+            markerText = RichListSupport.uncheckedMarker
+        case "[x]", "[X]":
+            targetStyle = .checklist
+            markerText = RichListSupport.checkedMarker
+        default:
+            return false
+        }
+
+        let baseStyle = storage.attribute(.paragraphStyle, at: start, effectiveRange: nil) as? NSParagraphStyle ?? defaultParagraphStyle
+        let paragraphStyle = RichListSupport.visibleParagraphStyle(from: baseStyle, listStyle: targetStyle)
+        let attributes = RichListSupport.textAttributes(
+            from: storage.attributedSubstring(from: prefixRange),
+            fallback: typingAttributes
+        )
+        let replacement = NSMutableAttributedString(string: markerText, attributes: attributes)
+        replacement.addAttribute(.paragraphStyle, value: paragraphStyle, range: NSRange(location: 0, length: replacement.length))
+
+        guard shouldChangeText(in: prefixRange, replacementString: markerText) else { return false }
+        storage.replaceCharacters(in: prefixRange, with: replacement)
+        let newParagraphLength = max(0, min(end - start - prefixRange.length + replacement.length, storage.length - start))
+        if newParagraphLength > 0 {
+            storage.addAttribute(.paragraphStyle, value: paragraphStyle, range: NSRange(location: start, length: newParagraphLength))
+        }
+        didChangeText()
+        setSelectedRange(NSRange(location: start + replacement.length, length: 0))
+        if targetStyle == .numbered {
+            renumberContiguousNumberedList(around: start)
+        }
+        typingAttributes[.paragraphStyle] = paragraphStyle
+        syncTypingParagraphStyle(from: storage)
+        needsDisplay = true
+        return true
+    }
+
+    private func renumberContiguousNumberedList(around location: Int) {
+        guard let storage = textStorage, storage.length > 0 else { return }
+        let paragraphs = RichListSupport.paragraphs(in: storage, fallbackStyle: defaultParagraphStyle)
+        let clampedLocation = min(max(location, 0), max(0, storage.length - 1))
+        guard let pivotIndex = paragraphs.firstIndex(where: { paragraph in
+            let end = paragraph.range.location + max(1, paragraph.range.length)
+            return clampedLocation >= paragraph.range.location && clampedLocation < end
+        }), paragraphs[pivotIndex].marker?.style == .numbered else { return }
+
+        var runStart = pivotIndex
+        while runStart > 0 && paragraphs[runStart - 1].marker?.style == .numbered {
+            runStart -= 1
+        }
+        var runEnd = pivotIndex
+        while runEnd + 1 < paragraphs.count && paragraphs[runEnd + 1].marker?.style == .numbered {
+            runEnd += 1
+        }
+
+        var edits: [(range: NSRange, newMarker: String, style: NSParagraphStyle?)] = []
+        for (offset, index) in (runStart...runEnd).enumerated() {
+            let paragraph = paragraphs[index]
+            guard let marker = paragraph.marker, marker.style == .numbered else { continue }
+            let expectedNumber = offset + 1
+            if marker.number != expectedNumber {
+                edits.append((
+                    range: NSRange(location: paragraph.range.location, length: marker.length),
+                    newMarker: RichListSupport.markerString(for: .numbered, number: expectedNumber),
+                    style: paragraph.style
+                ))
+            }
+        }
+        guard !edits.isEmpty else { return }
+
+        var caret = selectedRange().location
+        var selectionLength = selectedRange().length
+        storage.beginEditing()
+        for edit in edits.reversed() {
+            let attributes = storage.attributes(at: edit.range.location, effectiveRange: nil)
+            let replacement = NSAttributedString(string: edit.newMarker, attributes: attributes)
+            let delta = replacement.length - edit.range.length
+            storage.replaceCharacters(in: edit.range, with: replacement)
+            if edit.range.location < caret {
+                caret += delta
+            } else if edit.range.location < caret + selectionLength {
+                selectionLength += delta
+            }
+        }
+        storage.endEditing()
+        didChangeText()
+        let safeLoc = min(max(0, caret), storage.length)
+        let safeLen = min(max(0, selectionLength), storage.length - safeLoc)
+        setSelectedRange(NSRange(location: safeLoc, length: safeLen))
     }
 
     func setAlignment(_ alignment: NSTextAlignment) {
@@ -830,11 +971,12 @@ final class RichTextView: NSTextView {
 /// Editeur NSTextView natif : gras, italique, souligne, barre, listes, alignement,
 /// verification orthographique et correction automatique, liens cliquables, RTF.
 struct RichTextEditor: NSViewRepresentable {
-    @Binding var plainText: String
-    @Binding var rtfData: Data?
+    var plainText: String
+    var rtfData: Data?
     var fontSize: Double
     var noteID: UUID
     var controller: RichTextController?
+    var onCommit: (UUID, String, Data?) -> Void
 
     func makeCoordinator() -> Coordinator {
         Coordinator(self)
@@ -883,8 +1025,12 @@ struct RichTextEditor: NSViewRepresentable {
         textView.textContainer?.widthTracksTextView = true
         textView.textContainer?.containerSize = NSSize(width: 0, height: CGFloat.greatestFiniteMagnitude)
 
+        context.coordinator.noteID = noteID
+        context.coordinator.appliedFontSize = fontSize
+        context.coordinator.lastSeenPlainText = plainText
+        context.coordinator.lastSeenRTFData = rtfData
         if loadContent(into: textView) {
-            context.coordinator.publish(from: textView)
+            context.coordinator.publish(from: textView, for: noteID)
         }
         controller?.textView = textView
         scrollView.documentView = textView
@@ -899,12 +1045,23 @@ struct RichTextEditor: NSViewRepresentable {
         }
         let coordinator = context.coordinator
         if coordinator.noteID != noteID {
+            coordinator.cancelPendingWork()
             coordinator.noteID = noteID
+            coordinator.appliedFontSize = fontSize
             coordinator.pendingOwnText = nil
             coordinator.lastSeenPlainText = plainText
+            coordinator.lastSeenRTFData = rtfData
             if loadContent(into: textView) {
-                coordinator.publish(from: textView)
+                coordinator.publish(from: textView, for: noteID)
             }
+            return
+        }
+
+        if abs(coordinator.appliedFontSize - fontSize) > 0.01 {
+            let previousSize = coordinator.appliedFontSize
+            coordinator.appliedFontSize = fontSize
+            Self.applyFontSizeChange(from: previousSize, to: fontSize, on: textView)
+            coordinator.publish(from: textView, for: noteID)
             return
         }
 
@@ -913,21 +1070,25 @@ struct RichTextEditor: NSViewRepresentable {
             if plainText == pending {
                 coordinator.pendingOwnText = nil
                 coordinator.lastSeenPlainText = plainText
+                coordinator.lastSeenRTFData = rtfData
                 return
             }
-            if plainText == coordinator.lastSeenPlainText {
+            if plainText == coordinator.lastSeenPlainText && rtfData == coordinator.lastSeenRTFData {
                 return
             }
             coordinator.pendingOwnText = nil
             coordinator.lastSeenPlainText = plainText
-            isExternalUpdate = plainText != textView.string
+            coordinator.lastSeenRTFData = rtfData
+            isExternalUpdate = plainText != textView.string || rtfData != coordinator.lastPublishedRTFData
         } else {
-            let changed = plainText != coordinator.lastSeenPlainText
+            let changed = plainText != coordinator.lastSeenPlainText || rtfData != coordinator.lastSeenRTFData
             coordinator.lastSeenPlainText = plainText
-            isExternalUpdate = changed && plainText != textView.string
+            coordinator.lastSeenRTFData = rtfData
+            isExternalUpdate = changed && (plainText != textView.string || rtfData != coordinator.lastPublishedRTFData)
         }
 
         if isExternalUpdate {
+            coordinator.cancelPendingWork()
             let selection = textView.selectedRange()
             let wasFirstResponder = textView.window?.firstResponder === textView
             loadContent(into: textView)
@@ -937,15 +1098,40 @@ struct RichTextEditor: NSViewRepresentable {
                 let length = min(selection.length, newLength - location)
                 textView.setSelectedRange(NSRange(location: location, length: length))
             }
-            coordinator.scheduleLinkDetection(on: textView)
+            coordinator.scheduleLinkDetection(on: textView, for: noteID)
             return
         }
         if textView.string != plainText {
             loadContent(into: textView)
-        } else if rtfData == nil,
-                  abs((textView.font?.pointSize ?? 0) - CGFloat(fontSize)) > 0.01 {
-            loadContent(into: textView)
         }
+    }
+
+    static func applyFontSizeChange(from oldSize: Double, to newSize: Double, on textView: NSTextView) {
+        let ratio = oldSize > 0 ? CGFloat(newSize / oldSize) : 1.0
+        let targetFont = NSFont.systemFont(ofSize: newSize)
+        textView.font = targetFont
+        if let typingFont = textView.typingAttributes[.font] as? NSFont {
+            let scaled = max(9.0, min(32.0, (typingFont.pointSize * ratio * 2).rounded() / 2))
+            textView.typingAttributes[.font] = NSFontManager.shared.convert(typingFont, toSize: scaled)
+        } else {
+            textView.typingAttributes[.font] = targetFont
+        }
+        guard let storage = textView.textStorage, storage.length > 0 else { return }
+        let fullRange = NSRange(location: 0, length: storage.length)
+        var replacements: [(NSRange, NSFont)] = []
+        storage.enumerateAttribute(.font, in: fullRange, options: []) { value, range, _ in
+            if let existing = value as? NSFont {
+                let scaled = max(9.0, min(32.0, (existing.pointSize * ratio * 2).rounded() / 2))
+                replacements.append((range, NSFontManager.shared.convert(existing, toSize: scaled)))
+            } else {
+                replacements.append((range, targetFont))
+            }
+        }
+        storage.beginEditing()
+        for (range, font) in replacements {
+            storage.addAttribute(.font, value: font, range: range)
+        }
+        storage.endEditing()
     }
 
     @discardableResult
@@ -963,6 +1149,8 @@ struct RichTextEditor: NSViewRepresentable {
             ]
             textView.textStorage?.setAttributedString(NSAttributedString(string: plainText, attributes: attrs))
         }
+        textView.font = NSFont.systemFont(ofSize: fontSize)
+        textView.typingAttributes[.font] = NSFont.systemFont(ofSize: fontSize)
         textView.isContinuousSpellCheckingEnabled = true
         return migrated
     }
@@ -974,62 +1162,93 @@ struct RichTextEditor: NSViewRepresentable {
 
         var parent: RichTextEditor
         var noteID: UUID?
+        var appliedFontSize: Double
         var lastSeenPlainText: String
+        var lastSeenRTFData: Data?
+        var lastPublishedRTFData: Data?
         var pendingOwnText: String?
         private var linkDetectionWorkItem: DispatchWorkItem?
         private var isApplyingLinkDetection = false
 
         init(_ parent: RichTextEditor) {
             self.parent = parent
+            self.appliedFontSize = parent.fontSize
             self.lastSeenPlainText = parent.plainText
+            self.lastSeenRTFData = parent.rtfData
+        }
+
+        func cancelPendingWork() {
+            linkDetectionWorkItem?.cancel()
+            linkDetectionWorkItem = nil
         }
 
         func textDidChange(_ notification: Notification) {
             guard !isApplyingLinkDetection,
-                  let textView = notification.object as? NSTextView else { return }
-            scheduleLinkDetection(on: textView)
-            publish(from: textView)
+                  let textView = notification.object as? NSTextView,
+                  let currentNoteID = noteID else { return }
+            scheduleLinkDetection(on: textView, for: currentNoteID)
+            publish(from: textView, for: currentNoteID)
         }
 
-        func publish(from textView: NSTextView) {
+        func publish(from textView: NSTextView, for targetID: UUID) {
             let text = textView.string
             let fullRange = NSRange(location: 0, length: textView.attributedString().length)
             let rtf = textView.rtf(from: fullRange)
             pendingOwnText = text
+            lastPublishedRTFData = rtf
+            let commit = parent.onCommit
             DispatchQueue.main.async {
-                self.parent.plainText = text
-                self.parent.rtfData = rtf
+                commit(targetID, text, rtf)
             }
         }
 
-        func scheduleLinkDetection(on textView: NSTextView) {
+        func scheduleLinkDetection(on textView: NSTextView, for targetID: UUID) {
             linkDetectionWorkItem?.cancel()
             let item = DispatchWorkItem { [weak self, weak textView] in
-                guard let self, let textView else { return }
-                self.applyLinkDetection(to: textView)
+                guard let self, let textView, self.noteID == targetID else { return }
+                self.applyLinkDetection(to: textView, for: targetID)
             }
             linkDetectionWorkItem = item
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.18, execute: item)
         }
 
-        private func applyLinkDetection(to textView: NSTextView) {
+        private func applyLinkDetection(to textView: NSTextView, for targetID: UUID) {
             guard let storage = textView.textStorage,
                   let detector = Self.linkDetector else { return }
             let text = storage.string
             let fullRange = NSRange(location: 0, length: (text as NSString).length)
             guard fullRange.length > 0 else { return }
+
             let matches = detector.matches(in: text, options: [], range: fullRange)
+            let desiredLinks: [(NSRange, URL)] = matches.compactMap { match in
+                guard let url = match.url else { return nil }
+                return (match.range, url)
+            }
+
+            var existingLinks: [(NSRange, URL)] = []
+            storage.enumerateAttribute(.link, in: fullRange, options: []) { value, range, _ in
+                if let url = value as? URL {
+                    existingLinks.append((range, url))
+                } else if let str = value as? String, let url = URL(string: str) {
+                    existingLinks.append((range, url))
+                }
+            }
+
+            let sameCount = existingLinks.count == desiredLinks.count
+            let isUnchanged = sameCount && zip(existingLinks, desiredLinks).allSatisfy { lhs, rhs in
+                NSEqualRanges(lhs.0, rhs.0) && lhs.1 == rhs.1
+            }
+            if isUnchanged { return }
+
             isApplyingLinkDetection = true
             defer { isApplyingLinkDetection = false }
             storage.beginEditing()
             storage.removeAttribute(.link, range: fullRange)
-            for match in matches {
-                if let url = match.url {
-                    storage.addAttribute(.link, value: url, range: match.range)
-                }
+            for (range, url) in desiredLinks {
+                storage.addAttribute(.link, value: url, range: range)
             }
             storage.endEditing()
-            publish(from: textView)
+            publish(from: textView, for: targetID)
         }
     }
 }
