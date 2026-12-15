@@ -224,6 +224,52 @@ struct ShortcutSettings: Codable, Equatable, Sendable {
     }
 }
 
+enum DrawerSize: String, Codable, CaseIterable, Identifiable, Sendable {
+    case compact, medium, large
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .compact: return tr("settings.general.drawer_size.compact")
+        case .medium: return tr("settings.general.drawer_size.medium")
+        case .large: return tr("settings.general.drawer_size.large")
+        }
+    }
+
+    var drawerWidth: CGFloat {
+        switch self {
+        case .compact: return 310
+        case .medium: return 344
+        case .large: return 430
+        }
+    }
+
+    var openPanelWidth: CGFloat {
+        drawerWidth + 56
+    }
+
+    var openPanelHeight: CGFloat {
+        switch self {
+        case .compact: return 460
+        case .medium: return 550
+        case .large: return 680
+        }
+    }
+}
+
+enum MultiMonitorMode: String, Codable, CaseIterable, Identifiable, Sendable {
+    case outerEdges, primaryOnly, allScreens
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .outerEdges: return tr("settings.general.monitor_mode.outer")
+        case .primaryOnly: return tr("settings.general.monitor_mode.primary")
+        case .allScreens: return tr("settings.general.monitor_mode.all")
+        }
+    }
+}
+
 struct AppSettings: Codable {
     var edge: ScreenEdge = .right
     var syncAppleNotes: Bool = false
@@ -237,9 +283,11 @@ struct AppSettings: Codable {
     var language: AppLanguage = .system
     var appleGlassStyle: Bool = false
     var shortcuts: ShortcutSettings = .default
+    var drawerSize: DrawerSize = .medium
+    var multiMonitorMode: MultiMonitorMode = .outerEdges
 
     enum CodingKeys: String, CodingKey {
-        case edge, syncAppleNotes, syncAppleReminders, hoverToOpen, edgeRevealDelay, edgeHideDelay, pinnedAutoHideDelay, launchAtLogin, fontSize, language, appleGlassStyle, shortcuts
+        case edge, syncAppleNotes, syncAppleReminders, hoverToOpen, edgeRevealDelay, edgeHideDelay, pinnedAutoHideDelay, launchAtLogin, fontSize, language, appleGlassStyle, shortcuts, drawerSize, multiMonitorMode
     }
 
     init() {}
@@ -262,6 +310,8 @@ struct AppSettings: Codable {
         language = try container.decodeIfPresent(AppLanguage.self, forKey: .language) ?? .system
         appleGlassStyle = try container.decodeIfPresent(Bool.self, forKey: .appleGlassStyle) ?? false
         shortcuts = try container.decodeIfPresent(ShortcutSettings.self, forKey: .shortcuts) ?? .default
+        drawerSize = try container.decodeIfPresent(DrawerSize.self, forKey: .drawerSize) ?? .medium
+        multiMonitorMode = try container.decodeIfPresent(MultiMonitorMode.self, forKey: .multiMonitorMode) ?? .outerEdges
     }
 }
 

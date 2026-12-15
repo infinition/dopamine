@@ -12,6 +12,11 @@ extension Notification.Name {
 @MainActor
 @Observable
 final class DopamineStore {
+    struct DeletedNoteSnapshot: Equatable {
+        let note: StickyNote
+        let index: Int
+    }
+
     var notes: [StickyNote] = []
     var settings: AppSettings = AppSettings()
     var activeNoteID: UUID? = nil
@@ -24,6 +29,7 @@ final class DopamineStore {
     var pullingNoteID: UUID? = nil
     var pullProgress: Double = 0
     var dueEvaluationTick: Int = 0
+    var recentlyDeletedNote: DeletedNoteSnapshot? = nil
 
     let voice = VoiceDictationService()
     private let vault = VaultStorage()
@@ -46,6 +52,7 @@ final class DopamineStore {
     private var pullStartTime: Date?
     private var tuckAnimationTask: Task<Void, Never>?
     private var pinnedHideTask: Task<Void, Never>?
+    private var undoDeleteTask: Task<Void, Never>?
     private let pullDelaySeconds: TimeInterval = 0.18
     private let pullDuration: TimeInterval = 1.15
 
@@ -178,6 +185,7 @@ final class DopamineStore {
     }
 
     func flushPersist() {
+        commitPendingDeletion()
         pendingPersistTask?.cancel()
         pendingPersistTask = nil
         guard hasPendingPersist else { return }
@@ -559,6 +567,25 @@ final class DopamineStore {
         }
     }
 
+    func revealRailFromTuck() {
+        guard isPinnedTucked else { return }
+        cancelPinnedHideTask()
+        clearTuckAnimationState()
+        withAnimation(.spring(response: 0.24, dampingFraction: 0.86)) {
+            isPinnedTucked = false
+            isRailHovered = true
+        }
+    }
+
+    func reorderActiveNote(draggedID: UUID, to targetID: UUID) {
+        guard draggedID != targetID,
+              let fromIdx = notes.firstIndex(where: { $0.id == draggedID && !$0.isArchived }),
+              let toIdx = notes.firstIndex(where: { $0.id == targetID && !$0.isArchived }) else { return }
+        let moved = notes.remove(at: fromIdx)
+        notes.insert(moved, at: toIdx)
+        persist()
+    }
+
     func closeDrawer() {
         resetPullState(animated: false)
         cancelPinnedHideTask()
@@ -697,17 +724,14 @@ final class DopamineStore {
         scheduleNextDueTimer()
     }
 
-    func deleteNote(_ id: UUID) {
-        if let note = notes.first(where: { $0.id == id }),
-           (settings.syncAppleReminders || remindersSync.hasAccess) {
-            let identifiers = note.tasks.compactMap { $0.ekIdentifier }
-            if !identifiers.isEmpty {
-                remindersSync.delete(identifiers: identifiers)
-            }
-        }
+    func deleteNote(_ id: UUID, allowUndo: Bool = true) {
+        commitPendingDeletion()
+        guard let idx = notes.firstIndex(where: { $0.id == id }) else { return }
+        let removed = notes[idx]
+
         debounceTasks[id]?.cancel()
         debounceTasks[id] = nil
-        notes.removeAll { $0.id == id }
+        notes.remove(at: idx)
         if activeNoteID == id {
             cancelPinnedHideTask()
             activeNoteID = nil
@@ -715,8 +739,55 @@ final class DopamineStore {
             isDrawerOpen = false
             clearTuckAnimationState()
         }
+
+        if allowUndo {
+            recentlyDeletedNote = DeletedNoteSnapshot(note: removed, index: idx)
+            undoDeleteTask?.cancel()
+            undoDeleteTask = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(6))
+                guard !Task.isCancelled else { return }
+                self?.commitPendingDeletion()
+            }
+        } else {
+            deleteLinkedReminders(for: removed)
+        }
+
         persist()
         scheduleNextDueTimer()
+    }
+
+    func undoLastDelete() {
+        undoDeleteTask?.cancel()
+        undoDeleteTask = nil
+        guard let snapshot = recentlyDeletedNote else { return }
+        recentlyDeletedNote = nil
+        let insertIndex = min(snapshot.index, notes.count)
+        notes.insert(snapshot.note, at: insertIndex)
+        if !snapshot.note.isArchived {
+            openNote(snapshot.note.id)
+        }
+        persist()
+        scheduleNextDueTimer()
+    }
+
+    func dismissUndoDelete() {
+        commitPendingDeletion()
+    }
+
+    private func commitPendingDeletion() {
+        undoDeleteTask?.cancel()
+        undoDeleteTask = nil
+        guard let snapshot = recentlyDeletedNote else { return }
+        recentlyDeletedNote = nil
+        deleteLinkedReminders(for: snapshot.note)
+    }
+
+    private func deleteLinkedReminders(for note: StickyNote) {
+        guard settings.syncAppleReminders || remindersSync.hasAccess else { return }
+        let identifiers = note.tasks.compactMap { $0.ekIdentifier }
+        if !identifiers.isEmpty {
+            remindersSync.delete(identifiers: identifiers)
+        }
     }
 
     enum ConflictResolution { case keepMac, keepAppleNotes, keepBoth }

@@ -150,5 +150,20 @@
   "shortcuts.close_drawer": "Fermer le tiroir",
   "shortcut.strikethrough": "Cmd + Maj + X",
   "shortcut.escape": "Échap",
-  "shortcut.key.space": "Espace"
+  "shortcut.key.space": "Espace",
+  "settings.general.drawer_size": "Taille du tiroir",
+  "settings.general.drawer_size.compact": "Compact",
+  "settings.general.drawer_size.medium": "Standard",
+  "settings.general.drawer_size.large": "Grand",
+  "settings.general.monitor_mode": "Comportement multi-écran",
+  "settings.general.monitor_mode.outer": "Bords extérieurs uniquement",
+  "settings.general.monitor_mode.primary": "Écran principal uniquement",
+  "settings.general.monitor_mode.all": "Tous les écrans",
+  "settings.general.monitor_mode_help": "Bords extérieurs ignore les bordures partagées entre deux moniteurs adjacents afin de ne pas ouvrir Dopamine en passant d'un écran à l'autre.",
+  "note.delete_confirm_title": "Supprimer cette note ?",
+  "note.delete_confirm_message": "La note et ses rappels liés seront supprimés de Dopamine. Vous pourrez annuler juste après.",
+  "note.deleted_toast": "« %@ » supprimée",
+  "note.undo_delete": "Annuler",
+  "note.task_edit": "Modifier la tâche",
+  "note.save": "Enregistrer"
 }

@@ -150,5 +150,20 @@
   "shortcuts.close_drawer": "Close drawer",
   "shortcut.strikethrough": "Cmd + Shift + X",
   "shortcut.escape": "Esc",
-  "shortcut.key.space": "Space"
+  "shortcut.key.space": "Space",
+  "settings.general.drawer_size": "Drawer size",
+  "settings.general.drawer_size.compact": "Compact",
+  "settings.general.drawer_size.medium": "Standard",
+  "settings.general.drawer_size.large": "Large",
+  "settings.general.monitor_mode": "Multi-display behavior",
+  "settings.general.monitor_mode.outer": "Outer screen edges",
+  "settings.general.monitor_mode.primary": "Primary display only",
+  "settings.general.monitor_mode.all": "All display edges",
+  "settings.general.monitor_mode_help": "Outer screen edges ignores shared borders between adjacent monitors so moving between screens does not open Dopamine.",
+  "note.delete_confirm_title": "Delete this note?",
+  "note.delete_confirm_message": "This removes the note and its linked reminders from Dopamine. You can undo right after.",
+  "note.deleted_toast": "Deleted \"%@\"",
+  "note.undo_delete": "Undo",
+  "note.task_edit": "Edit task",
+  "note.save": "Save"
 }

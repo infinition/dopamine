@@ -6,16 +6,7 @@ struct EdgeTabShape: Shape {
     func path(in rect: CGRect) -> Path {
         let radius = min(10, min(rect.width, rect.height) / 2)
         let shape: UnevenRoundedRectangle
-        switch edge {
-        case .right:
-            shape = UnevenRoundedRectangle(
-                topLeadingRadius: radius,
-                bottomLeadingRadius: radius,
-                bottomTrailingRadius: 0,
-                topTrailingRadius: 0,
-                style: .continuous
-            )
-        case .left:
+        if edge == .left {
             shape = UnevenRoundedRectangle(
                 topLeadingRadius: 0,
                 bottomLeadingRadius: 0,
@@ -23,20 +14,12 @@ struct EdgeTabShape: Shape {
                 topTrailingRadius: radius,
                 style: .continuous
             )
-        case .top:
-            shape = UnevenRoundedRectangle(
-                topLeadingRadius: 0,
-                bottomLeadingRadius: radius,
-                bottomTrailingRadius: radius,
-                topTrailingRadius: 0,
-                style: .continuous
-            )
-        case .bottom:
+        } else {
             shape = UnevenRoundedRectangle(
                 topLeadingRadius: radius,
-                bottomLeadingRadius: 0,
+                bottomLeadingRadius: radius,
                 bottomTrailingRadius: 0,
-                topTrailingRadius: radius,
+                topTrailingRadius: 0,
                 style: .continuous
             )
         }
@@ -60,12 +43,15 @@ struct EdgeOverlayContainer: View {
             if let tuckedNote = store.tuckedPinnedNote {
                 tuckedLayout(note: tuckedNote)
                     .transition(tuckHandleTransition)
-            } else if store.settings.edge.isVertical {
+            } else if store.isDrawerOpen || store.isRailHovered {
                 verticalLayout
                     .transition(.opacity)
+            } else if let deleted = store.recentlyDeletedNote {
+                undoDeleteToast(snapshot: deleted)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: edgeAlignment)
+                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
             } else {
-                horizontalLayout
-                    .transition(.opacity)
+                Color.clear
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -81,12 +67,58 @@ struct EdgeOverlayContainer: View {
         .onChange(of: store.settings.edge) { _, _ in
             onLayoutNeedUpdate()
         }
+        .onChange(of: store.settings.drawerSize) { _, _ in
+            onLayoutNeedUpdate()
+        }
         .onChange(of: store.activeNotes.count) { _, _ in
+            onLayoutNeedUpdate()
+        }
+        .onChange(of: store.recentlyDeletedNote != nil) { _, _ in
             onLayoutNeedUpdate()
         }
         .onChange(of: store.isTransientPopupOpen) { _, _ in
             onPopupStateChange()
         }
+    }
+
+    @ViewBuilder private func undoDeleteToast(snapshot: DopamineStore.DeletedNoteSnapshot) -> some View {
+        let title = snapshot.note.title.isEmpty ? tr("note.untitled") : snapshot.note.title
+        HStack(spacing: 8) {
+            Image(systemName: "trash")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.75))
+            Text(tr("note.deleted_toast", title))
+                .font(.system(size: 11.5, weight: .medium))
+                .foregroundStyle(.white.opacity(0.95))
+                .lineLimit(1)
+                .truncationMode(.tail)
+            Spacer(minLength: 4)
+            Button(tr("note.undo_delete")) {
+                store.undoLastDelete()
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.mini)
+            Button {
+                store.dismissUndoDelete()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.55))
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Color(red: 0.11, green: 0.115, blue: 0.13).opacity(0.96))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .stroke(Color.white.opacity(0.16), lineWidth: 1)
+        )
+        .shadow(color: .black.opacity(0.4), radius: 10, x: 0, y: 3)
+        .padding(.horizontal, 8)
     }
 
     @ViewBuilder private func tuckedLayout(note: StickyNote) -> some View {
@@ -95,46 +127,23 @@ struct EdgeOverlayContainer: View {
     }
 
     private var edgeAlignment: Alignment {
-        switch store.settings.edge {
-        case .right: return .trailing
-        case .left: return .leading
-        case .top: return .top
-        case .bottom: return .bottom
-        }
+        store.settings.edge == .left ? .leading : .trailing
     }
 
     private var edgeAnchor: UnitPoint {
-        switch store.settings.edge {
-        case .right: return .trailing
-        case .left: return .leading
-        case .top: return .top
-        case .bottom: return .bottom
-        }
+        store.settings.edge == .left ? .leading : .trailing
     }
 
     private var drawerTransition: AnyTransition {
-        let offset: CGSize
-        switch store.settings.edge {
-        case .right: offset = CGSize(width: 22, height: 0)
-        case .left: offset = CGSize(width: -22, height: 0)
-        case .top: offset = CGSize(width: 0, height: -22)
-        case .bottom: offset = CGSize(width: 0, height: 22)
-        }
-        return .opacity
-            .combined(with: .offset(x: offset.width, y: offset.height))
+        let dx: CGFloat = store.settings.edge == .left ? -22 : 22
+        return .opacity.combined(with: .offset(x: dx, y: 0))
     }
 
     private var tuckHandleTransition: AnyTransition {
-        let offset: CGSize
-        switch store.settings.edge {
-        case .right: offset = CGSize(width: 18, height: 0)
-        case .left: offset = CGSize(width: -18, height: 0)
-        case .top: offset = CGSize(width: 0, height: -18)
-        case .bottom: offset = CGSize(width: 0, height: 18)
-        }
+        let dx: CGFloat = store.settings.edge == .left ? -18 : 18
         return .opacity
             .combined(with: .scale(scale: 0.78, anchor: edgeAnchor))
-            .combined(with: .offset(x: offset.width, y: offset.height))
+            .combined(with: .offset(x: dx, y: 0))
     }
 
     @ViewBuilder private var verticalLayout: some View {
@@ -163,27 +172,6 @@ struct EdgeOverlayContainer: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: edge == .right ? .trailing : .leading)
         .padding(.vertical, 8)
     }
-
-    @ViewBuilder private var horizontalLayout: some View {
-        let edge = store.settings.edge
-        VStack(spacing: 8) {
-            if edge == .bottom {
-                if showsDrawer, let note = store.selectedNote {
-                    StickyDrawerView(store: store, note: note, onOpenSearch: onOpenSearch)
-                        .transition(drawerTransition)
-                }
-                EdgeTabsRail(store: store, onOpenNewNotePicker: onOpenNewNotePicker)
-            } else {
-                EdgeTabsRail(store: store, onOpenNewNotePicker: onOpenNewNotePicker)
-                if showsDrawer, let note = store.selectedNote {
-                    StickyDrawerView(store: store, note: note, onOpenSearch: onOpenSearch)
-                        .transition(drawerTransition)
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: edge == .top ? .top : .bottom)
-        .padding(.horizontal, 8)
-    }
 }
 
 struct EdgeTabsRail: View {
@@ -197,32 +185,17 @@ struct EdgeTabsRail: View {
     private var showsLabels: Bool { store.isRailHovered && !store.isDrawerOpen }
 
     private var floatingAlignment: Alignment {
-        switch edge {
-        case .right: return .trailing
-        case .left: return .leading
-        case .top: return .top
-        case .bottom: return .bottom
-        }
+        edge == .left ? .leading : .trailing
     }
 
     private var floatingLabelSize: CGSize {
-        if edge.isVertical {
-            return CGSize(width: 144, height: 30)
-        }
-        return CGSize(width: 136, height: 28)
+        CGSize(width: 144, height: 30)
     }
 
     private var floatingLabelOffset: CGSize {
-        switch edge {
-        case .right:
-            return CGSize(width: -(floatingLabelSize.width + 6), height: 0)
-        case .left:
-            return CGSize(width: floatingLabelSize.width + 6, height: 0)
-        case .top:
-            return CGSize(width: 0, height: floatingLabelSize.height + 6)
-        case .bottom:
-            return CGSize(width: 0, height: -(floatingLabelSize.height + 6))
-        }
+        edge == .left
+            ? CGSize(width: floatingLabelSize.width + 6, height: 0)
+            : CGSize(width: -(floatingLabelSize.width + 6), height: 0)
     }
 
     @ViewBuilder private func floatingLabel(
@@ -278,22 +251,13 @@ struct EdgeTabsRail: View {
     }
 
     private var inwardChevron: String {
-        switch edge {
-        case .right: return "chevron.left"
-        case .left: return "chevron.right"
-        case .top: return "chevron.down"
-        case .bottom: return "chevron.up"
-        }
+        edge == .left ? "chevron.right" : "chevron.left"
     }
 
     var body: some View {
         Group {
             if store.isDrawerOpen || store.isRailHovered {
-                if edge.isVertical {
-                    verticalRail
-                } else {
-                    horizontalRail
-                }
+                verticalRail
             } else {
                 Color.clear
             }
@@ -314,21 +278,22 @@ struct EdgeTabsRail: View {
 
     private var verticalRail: some View {
         VStack(alignment: edge == .right ? .trailing : .leading, spacing: 6) {
-            ForEach(store.activeNotes) { note in
-                noteTab(note)
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(alignment: edge == .right ? .trailing : .leading, spacing: 6) {
+                    ForEach(store.activeNotes) { note in
+                        noteTab(note)
+                            .draggable(note.id.uuidString)
+                            .dropDestination(for: String.self) { items, _ in
+                                guard let dropped = items.first,
+                                      let draggedID = UUID(uuidString: dropped) else { return false }
+                                store.reorderActiveNote(draggedID: draggedID, to: note.id)
+                                return true
+                            }
+                    }
+                }
+                .padding(.vertical, 2)
             }
-            if store.isRailHovered || store.isDrawerOpen {
-                newNoteTab
-                    .transition(.opacity)
-            }
-        }
-    }
-
-    private var horizontalRail: some View {
-        HStack(alignment: edge == .top ? .top : .bottom, spacing: 6) {
-            ForEach(store.activeNotes) { note in
-                noteTab(note)
-            }
+            .scrollBounceBehavior(.basedOnSize)
             if store.isRailHovered || store.isDrawerOpen {
                 newNoteTab
                     .transition(.opacity)
@@ -337,29 +302,16 @@ struct EdgeTabsRail: View {
     }
 
     private func noteTabSize(showLabel: Bool, eased: CGFloat) -> CGSize {
-        if edge.isVertical {
-            let baseWidth: CGFloat = store.isDrawerOpen ? 40 : (showLabel ? 144 : 28)
-            let width = showLabel ? baseWidth + eased * 52 : baseWidth
-            let height: CGFloat = (showLabel || store.isDrawerOpen) ? 34 : 30
-            return CGSize(width: width, height: height)
-        } else {
-            let width: CGFloat = store.isDrawerOpen ? 40 : (showLabel ? 136 : 32)
-            let baseHeight: CGFloat = store.isDrawerOpen ? 36 : (showLabel ? 32 : 28)
-            let height = showLabel ? baseHeight + eased * 22 : baseHeight
-            return CGSize(width: width, height: height)
-        }
+        let baseWidth: CGFloat = store.isDrawerOpen ? 40 : (showLabel ? 144 : 28)
+        let width = showLabel ? baseWidth + eased * 52 : baseWidth
+        let height: CGFloat = (showLabel || store.isDrawerOpen) ? 34 : 30
+        return CGSize(width: width, height: height)
     }
 
     private func newNoteSize(showLabel: Bool) -> CGSize {
-        if edge.isVertical {
-            let width: CGFloat = showLabel ? 144 : 40
-            let height: CGFloat = (showLabel || store.isDrawerOpen) ? 34 : 30
-            return CGSize(width: width, height: height)
-        } else {
-            let width: CGFloat = showLabel ? 96 : 40
-            let height: CGFloat = store.isDrawerOpen ? 36 : (showLabel ? 32 : 28)
-            return CGSize(width: width, height: height)
-        }
+        let width: CGFloat = showLabel ? 144 : 40
+        let height: CGFloat = (showLabel || store.isDrawerOpen) ? 34 : 30
+        return CGSize(width: width, height: height)
     }
 
     @ViewBuilder private func noteTab(_ note: StickyNote) -> some View {
@@ -377,8 +329,8 @@ struct EdgeTabsRail: View {
         let height = size.height
 
         let fillOpacity: Double = isSelected ? 1.0 : (isHovered ? 1.0 : 0.86)
-        let scaleAnchor: UnitPoint = edge == .right ? .trailing : (edge == .left ? .leading : (edge == .top ? .top : .bottom))
-        let hoverOffset: CGSize = edge == .right ? CGSize(width: -4, height: 0) : (edge == .left ? CGSize(width: 4, height: 0) : (edge == .top ? CGSize(width: 0, height: 3) : CGSize(width: 0, height: -3)))
+        let scaleAnchor: UnitPoint = edge == .left ? .leading : .trailing
+        let hoverOffset: CGSize = edge == .left ? CGSize(width: 4, height: 0) : CGSize(width: -4, height: 0)
 
         Button {
             store.openNote(note.id)
@@ -398,15 +350,9 @@ struct EdgeTabsRail: View {
                 }
 
                 if eased > 0 {
-                    if edge.isVertical {
-                        shape.fill(Color.white.opacity(0.24))
-                            .frame(width: max(1, width * eased), height: height)
-                            .frame(width: width, height: height, alignment: edge == .right ? .trailing : .leading)
-                    } else {
-                        shape.fill(Color.white.opacity(0.24))
-                            .frame(width: width, height: max(1, height * eased))
-                            .frame(width: width, height: height, alignment: edge == .top ? .top : .bottom)
-                    }
+                    shape.fill(Color.white.opacity(0.24))
+                        .frame(width: max(1, width * eased), height: height)
+                        .frame(width: width, height: height, alignment: edge == .right ? .trailing : .leading)
                 }
 
                 tabContent(note: note, showsLabel: showLabel, isTargeted: isTargeted, isDue: isDue)
@@ -465,7 +411,7 @@ struct EdgeTabsRail: View {
                 store.tabHoverEnded(note.id)
             }
         }
-        .help(store.isTuckAnimating ? "" : (store.isDrawerOpen ? (note.title.isEmpty ? tr("note.untitled") : note.title) : tr("rail.pull_help")))
+        .help((store.isTuckAnimating || store.isDrawerOpen) ? "" : tr("rail.pull_help"))
     }
 
     @ViewBuilder private func tabContent(note: StickyNote, showsLabel: Bool, isTargeted: Bool, isDue: Bool) -> some View {
@@ -577,9 +523,9 @@ struct EdgeTabsRail: View {
             }
         }
         .animation(.spring(response: 0.2, dampingFraction: 0.84), value: hoveringNewNote)
-        .help(store.isTuckAnimating ? "" : tr("rail.new_note"))
+        .help((store.isTuckAnimating || store.isDrawerOpen) ? "" : tr("rail.new_note"))
         .brightness(hoveringNewNote ? 0.08 : 0)
-        .scaleEffect(hoveringNewNote ? 1.06 : 1.0, anchor: edge == .right ? .trailing : (edge == .left ? .leading : (edge == .top ? .top : .bottom)))
+        .scaleEffect(hoveringNewNote ? 1.06 : 1.0, anchor: edge == .left ? .leading : .trailing)
         .animation(.spring(response: 0.26, dampingFraction: 0.72), value: hoveringNewNote)
         .onHover { hoveringNewNote = $0 }
         .transition(.opacity)
@@ -597,25 +543,15 @@ struct PinnedTuckHandle: View {
     private var shape: EdgeTabShape { EdgeTabShape(edge: edge) }
 
     private var handleSize: CGSize {
-        edge.isVertical ? CGSize(width: 42, height: 144) : CGSize(width: 144, height: 42)
+        CGSize(width: 42, height: 144)
     }
 
     private var scaleAnchor: UnitPoint {
-        switch edge {
-        case .right: return .trailing
-        case .left: return .leading
-        case .top: return .top
-        case .bottom: return .bottom
-        }
+        edge == .left ? .leading : .trailing
     }
 
     private var hoverOffset: CGSize {
-        switch edge {
-        case .right: return CGSize(width: -3, height: 0)
-        case .left: return CGSize(width: 3, height: 0)
-        case .top: return CGSize(width: 0, height: 3)
-        case .bottom: return CGSize(width: 0, height: -3)
-        }
+        edge == .left ? CGSize(width: 3, height: 0) : CGSize(width: -3, height: 0)
     }
 
     var body: some View {
@@ -665,30 +601,16 @@ struct PinnedTuckHandle: View {
     }
 
     @ViewBuilder private var handleContent: some View {
-        if edge.isVertical {
-            VStack(spacing: 7) {
-                pinIcon
-                Text(title)
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.97))
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .frame(width: 94, alignment: .leading)
-                    .rotationEffect(.degrees(-90))
-                    .frame(width: 22, height: 94)
-            }
-        } else {
-            HStack(spacing: 7) {
-                pinIcon
-                Text(title)
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.97))
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .frame(maxWidth: 92, alignment: .leading)
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 10)
+        VStack(spacing: 7) {
+            pinIcon
+            Text(title)
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.97))
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(width: 94, alignment: .leading)
+                .rotationEffect(.degrees(-90))
+                .frame(width: 22, height: 94)
         }
     }
 

@@ -168,6 +168,34 @@ struct SearchWindowView: View {
                 onEdgeChanged()
             }
 
+            Picker(
+                tr("settings.general.drawer_size"),
+                selection: $store.settings.drawerSize
+            ) {
+                ForEach(DrawerSize.allCases) { size in
+                    Text(size.label).tag(size)
+                }
+            }
+            .pickerStyle(.segmented)
+            .onChange(of: store.settings.drawerSize) { _, _ in
+                store.persist()
+                onEdgeChanged()
+            }
+
+            Picker(
+                tr("settings.general.monitor_mode"),
+                selection: $store.settings.multiMonitorMode
+            ) {
+                ForEach(MultiMonitorMode.allCases) { mode in
+                    Text(mode.label).tag(mode)
+                }
+            }
+            .help(tr("settings.general.monitor_mode_help"))
+            .onChange(of: store.settings.multiMonitorMode) { _, _ in
+                store.persist()
+                onEdgeChanged()
+            }
+
             Slider(value: $store.settings.edgeRevealDelay, in: 0...5, step: 0.25) {
                 Text(tr("settings.general.edge_reveal_delay", trDecimal(store.settings.edgeRevealDelay, fractionDigits: 2)))
             }

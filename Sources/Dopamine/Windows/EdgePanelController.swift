@@ -18,6 +18,7 @@ final class NonActivatingEdgePanel: NSPanel {
 final class EdgePanelController {
     let panel: NonActivatingEdgePanel
     private let store: DopamineStore
+    private let observerBag = NotificationObserverBag()
     private var openSearchWindow: () -> Void
     private var openNewNotePicker: () -> Void
     private var wasDrawerOpen = false
@@ -34,12 +35,10 @@ final class EdgePanelController {
     private let hiddenThickness: CGFloat = 1
     private let edgeTriggerThickness: CGFloat = 4
     private let hoverRailWidth: CGFloat = 204
-    private let openVerticalWidth: CGFloat = 400
-    private let horizontalHoverHeight: CGFloat = 60
-    private let horizontalOpenWidth: CGFloat = 360
-    private let openPanelHeight: CGFloat = 550
     private let tuckPanelWidth: CGFloat = 50
     private let tuckPanelHeight: CGFloat = 150
+    private let undoToastWidth: CGFloat = 280
+    private let undoToastHeight: CGFloat = 56
 
     init(
         store: DopamineStore,
@@ -183,39 +182,62 @@ final class EdgePanelController {
     }
 
     private func targetScreen() -> NSScreen? {
-        screenContainingMouse() ?? NSScreen.main ?? NSScreen.screens.first
+        if store.settings.multiMonitorMode == .primaryOnly {
+            return NSScreen.screens.first ?? NSScreen.main
+        }
+        if (store.isDrawerOpen || store.hasTuckedPinnedNote), let current = panel.screen {
+            return current
+        }
+        return screenContainingMouse() ?? NSScreen.main ?? NSScreen.screens.first
+    }
+
+    static func isSharedInnerEdge(of screenFrame: NSRect, edge: ScreenEdge, allFrames: [NSRect]) -> Bool {
+        guard allFrames.count > 1 else { return false }
+        let tolerance: CGFloat = 4
+        for other in allFrames {
+            if other == screenFrame { continue }
+            let verticalOverlap = min(other.maxY, screenFrame.maxY) > max(other.minY, screenFrame.minY)
+            guard verticalOverlap else { continue }
+            switch edge {
+            case .right:
+                if abs(other.minX - screenFrame.maxX) <= tolerance {
+                    return true
+                }
+            case .left:
+                if abs(other.maxX - screenFrame.minX) <= tolerance {
+                    return true
+                }
+            case .top, .bottom:
+                break
+            }
+        }
+        return false
     }
 
     private func desiredSize(
         open: Bool,
         hovered: Bool,
-        edge: ScreenEdge,
         noteCount: Int,
-        tucked: Bool = false
+        tucked: Bool = false,
+        showingUndoToast: Bool = false
     ) -> NSSize {
         let count = CGFloat(max(noteCount, 0))
         if tucked {
-            return edge.isVertical
-                ? NSSize(width: tuckPanelWidth, height: tuckPanelHeight)
-                : NSSize(width: tuckPanelHeight, height: tuckPanelWidth)
+            return NSSize(width: tuckPanelWidth, height: tuckPanelHeight)
         }
         if !open && !hovered {
+            if showingUndoToast {
+                return NSSize(width: undoToastWidth, height: undoToastHeight)
+            }
             return NSSize(width: hiddenThickness, height: hiddenThickness)
         }
-        if edge.isVertical {
-            if open {
-                return NSSize(width: openVerticalWidth, height: openPanelHeight)
-            }
-            let rows = count * 34 + max(count - 1, 0) * 6
-            let height = max(96, rows + 6 + 34 + 16)
-            return NSSize(width: hoverRailWidth, height: height)
-        } else {
-            if open {
-                return NSSize(width: horizontalOpenWidth, height: openPanelHeight)
-            }
-            let width = 16 + 24 + 96 + 6 * (count + 1) + 136 * count
-            return NSSize(width: max(142, width), height: horizontalHoverHeight)
+        if open {
+            let drawerSize = store.settings.drawerSize
+            return NSSize(width: drawerSize.openPanelWidth, height: drawerSize.openPanelHeight)
         }
+        let rows = count * 34 + max(count - 1, 0) * 6
+        let height = max(96, rows + 6 + 34 + 16 + (showingUndoToast ? 56 : 0))
+        return NSSize(width: max(hoverRailWidth, showingUndoToast ? undoToastWidth : hoverRailWidth), height: height)
     }
 
     private func clampedSize(_ size: NSSize, visible: NSRect) -> NSSize {
@@ -226,36 +248,13 @@ final class EdgePanelController {
     }
 
     private func frame(for size: NSSize, edge: ScreenEdge, visible: NSRect) -> NSRect {
-        switch edge {
-        case .right:
-            return NSRect(
-                x: visible.maxX - size.width,
-                y: visible.midY - size.height / 2,
-                width: size.width,
-                height: size.height
-            )
-        case .left:
-            return NSRect(
-                x: visible.minX,
-                y: visible.midY - size.height / 2,
-                width: size.width,
-                height: size.height
-            )
-        case .top:
-            return NSRect(
-                x: visible.midX - size.width / 2,
-                y: visible.maxY - size.height,
-                width: size.width,
-                height: size.height
-            )
-        case .bottom:
-            return NSRect(
-                x: visible.midX - size.width / 2,
-                y: visible.minY,
-                width: size.width,
-                height: size.height
-            )
-        }
+        let x: CGFloat = edge == .left ? visible.minX : visible.maxX - size.width
+        return NSRect(
+            x: x,
+            y: visible.midY - size.height / 2,
+            width: size.width,
+            height: size.height
+        )
     }
 
     func reposition(animated: Bool, motion: PanelMotion.Transition? = nil) {
@@ -263,15 +262,16 @@ final class EdgePanelController {
         let visible = screen.visibleFrame
         let edge = store.settings.edge
         let tucked = store.hasTuckedPinnedNote
-        let active = store.isDrawerOpen || store.isRailHovered || tucked
+        let showingUndo = store.recentlyDeletedNote != nil
+        let active = store.isDrawerOpen || store.isRailHovered || tucked || showingUndo
         panel.ignoresMouseEvents = !active
         let size = clampedSize(
             desiredSize(
                 open: store.isDrawerOpen,
                 hovered: store.isRailHovered,
-                edge: edge,
                 noteCount: store.activeNotes.count,
-                tucked: tucked
+                tucked: tucked,
+                showingUndoToast: showingUndo
             ),
             visible: visible
         )
@@ -327,8 +327,8 @@ final class EdgePanelController {
             desiredSize(
                 open: store.isDrawerOpen,
                 hovered: true,
-                edge: edge,
-                noteCount: store.activeNotes.count
+                noteCount: store.activeNotes.count,
+                showingUndoToast: store.recentlyDeletedNote != nil
             ),
             visible: visible
         )
@@ -343,7 +343,6 @@ final class EdgePanelController {
             desiredSize(
                 open: false,
                 hovered: false,
-                edge: edge,
                 noteCount: store.activeNotes.count,
                 tucked: true
             ),
@@ -353,20 +352,28 @@ final class EdgePanelController {
     }
 
     private func edgeTriggerContains(_ location: NSPoint) -> Bool {
-        guard let screen = screenContainingMouse() ?? panel.screen ?? targetScreen() else { return false }
+        let mode = store.settings.multiMonitorMode
+        let candidateScreen: NSScreen?
+        if mode == .primaryOnly {
+            candidateScreen = NSScreen.screens.first ?? NSScreen.main
+        } else {
+            candidateScreen = screenContainingMouse() ?? panel.screen ?? targetScreen()
+        }
+        guard let screen = candidateScreen else { return false }
+
+        let edge = store.settings.edge
+        if mode == .outerEdges {
+            let allFrames = NSScreen.screens.map { $0.frame }
+            if Self.isSharedInnerEdge(of: screen.frame, edge: edge, allFrames: allFrames) {
+                return false
+            }
+        }
+
         let visible = screen.visibleFrame
         let thickness = edgeTriggerThickness
-        let zone: NSRect
-        switch store.settings.edge {
-        case .right:
-            zone = NSRect(x: visible.maxX - thickness, y: visible.minY, width: thickness, height: visible.height)
-        case .left:
-            zone = NSRect(x: visible.minX, y: visible.minY, width: thickness, height: visible.height)
-        case .top:
-            zone = NSRect(x: visible.minX, y: visible.maxY - thickness, width: visible.width, height: thickness)
-        case .bottom:
-            zone = NSRect(x: visible.minX, y: visible.minY, width: visible.width, height: thickness)
-        }
+        let zone: NSRect = edge == .left
+            ? NSRect(x: visible.minX, y: visible.minY, width: thickness, height: visible.height)
+            : NSRect(x: visible.maxX - thickness, y: visible.minY, width: thickness, height: visible.height)
         return zone.contains(location)
     }
 
@@ -377,7 +384,7 @@ final class EdgePanelController {
 
     private func pointerIsInside(_ location: NSPoint) -> Bool {
         if store.hasTuckedPinnedNote {
-            return tuckedFrame()?.contains(location) ?? false
+            return (tuckedFrame()?.contains(location) ?? false) || edgeTriggerContains(location)
         }
         if store.isDrawerOpen {
             if store.isTransientPopupOpen || store.voice.isRecording {
@@ -392,7 +399,8 @@ final class EdgePanelController {
     }
 
     private func refreshHoverState() {
-        let inside = pointerIsInside(NSEvent.mouseLocation)
+        let location = NSEvent.mouseLocation
+        let inside = pointerIsInside(location)
         if inside {
             cancelCloseWorkItem()
         }
@@ -403,7 +411,11 @@ final class EdgePanelController {
             if let pinned = store.tuckedPinnedNote {
                 revealWorkItem?.cancel()
                 revealWorkItem = nil
-                store.openNote(pinned.id)
+                if tuckedFrame()?.contains(location) == true {
+                    store.openNote(pinned.id)
+                } else {
+                    store.revealRailFromTuck()
+                }
                 return
             }
             if !store.isRailHovered {
@@ -495,7 +507,7 @@ final class EdgePanelController {
 
     private func scheduleFocusLossTuck() {
         cancelFocusTuckWorkItem()
-        guard store.isPinnedDrawerOpen, !store.isTransientPopupOpen else { return }
+        guard store.isPinnedDrawerOpen, !store.isTransientPopupOpen, !store.voice.isRecording else { return }
         // Laisse aux fenetres internes et aux popovers le temps de prendre le focus.
         let delay: TimeInterval = 0.18
         focusTuckGeneration &+= 1
@@ -518,71 +530,92 @@ final class EdgePanelController {
     }
 
     private func observeWorkspaceChanges() {
-        NotificationCenter.default.addObserver(
-            forName: NSApplication.didChangeScreenParametersNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.reposition(animated: false)
-                self?.refreshHoverState()
-            }
-        }
+        let nc = NotificationCenter.default
+        let ws = NSWorkspace.shared.notificationCenter
 
-        NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.activeSpaceDidChangeNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.panel.orderFrontRegardless()
-                self?.reposition(animated: false)
-            }
-        }
-
-        NotificationCenter.default.addObserver(
-            forName: NSWindow.didResignKeyNotification,
-            object: panel,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.panelDidResignKey()
-            }
-        }
-
-        NotificationCenter.default.addObserver(
-            forName: NSWindow.didBecomeKeyNotification,
-            object: panel,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.panelDidBecomeKey()
-            }
-        }
-
-        NotificationCenter.default.addObserver(
-            forName: NSApplication.didResignActiveNotification,
-            object: NSApp,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.scheduleFocusLossTuck()
-            }
-        }
-
-        NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.didActivateApplicationNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] notification in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                if let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
-                   app.processIdentifier == ProcessInfo.processInfo.processIdentifier {
-                    return
+        observerBag.add(
+            nc.addObserver(
+                forName: NSApplication.didChangeScreenParametersNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.reposition(animated: false)
+                    self?.refreshHoverState()
                 }
-                self.scheduleFocusLossTuck()
-            }
-        }
+            },
+            to: nc
+        )
+
+        observerBag.add(
+            ws.addObserver(
+                forName: NSWorkspace.activeSpaceDidChangeNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.panel.orderFrontRegardless()
+                    self?.reposition(animated: false)
+                }
+            },
+            to: ws
+        )
+
+        observerBag.add(
+            nc.addObserver(
+                forName: NSWindow.didResignKeyNotification,
+                object: panel,
+                queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.panelDidResignKey()
+                }
+            },
+            to: nc
+        )
+
+        observerBag.add(
+            nc.addObserver(
+                forName: NSWindow.didBecomeKeyNotification,
+                object: panel,
+                queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.panelDidBecomeKey()
+                }
+            },
+            to: nc
+        )
+
+        observerBag.add(
+            nc.addObserver(
+                forName: NSApplication.didResignActiveNotification,
+                object: NSApp,
+                queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.scheduleFocusLossTuck()
+                }
+            },
+            to: nc
+        )
+
+        observerBag.add(
+            ws.addObserver(
+                forName: NSWorkspace.didActivateApplicationNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] notification in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    if let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                       app.processIdentifier == ProcessInfo.processInfo.processIdentifier {
+                        return
+                    }
+                    self.scheduleFocusLossTuck()
+                }
+            },
+            to: ws
+        )
     }
 }

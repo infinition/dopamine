@@ -8,6 +8,11 @@ struct StickyDrawerView: View {
     @State private var showColorPicker = false
     @State private var showReminderPicker = false
     @State private var showQuickReminder = false
+    @State private var showDeleteConfirm = false
+    @State private var editingTaskID: UUID? = nil
+    @State private var editTaskTitle = ""
+    @State private var editTaskIncludeDue = false
+    @State private var editTaskDue = Date()
     @State private var newTaskTitle = ""
     @State private var newTaskDue = Date().addingTimeInterval(3600)
     @State private var includeDueDate = false
@@ -15,7 +20,7 @@ struct StickyDrawerView: View {
     @State private var editor = RichTextController()
 
     private var hasPresentedPopover: Bool {
-        showColorPicker || showReminderPicker || showQuickReminder
+        showColorPicker || showReminderPicker || showQuickReminder || showDeleteConfirm || editingTaskID != nil
     }
 
     private var bindingNote: Binding<StickyNote> {
@@ -26,6 +31,7 @@ struct StickyDrawerView: View {
     }
 
     var body: some View {
+        let _ = store.dueEvaluationTick
         let current = store.notes.first(where: { $0.id == note.id }) ?? note
 
         VStack(spacing: 0) {
@@ -253,59 +259,105 @@ struct StickyDrawerView: View {
                                 }
                                 .buttonStyle(.plain)
 
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(task.title)
-                                        .font(.system(size: store.settings.fontSize))
-                                        .strikethrough(task.isCompleted)
-                                        .foregroundStyle(task.isCompleted ? .white.opacity(0.4) : .white.opacity(0.92))
-                                    if task.dueDate != nil || task.priority != .none {
+                                if editingTaskID == task.id {
+                                    VStack(alignment: .leading, spacing: 5) {
                                         HStack(spacing: 6) {
-                                            if let due = task.dueDate {
-                                                Text(trDate(due))
-                                                    .font(.system(size: 10.5))
-                                                    .foregroundStyle(task.isDue ? current.accent.color : .white.opacity(0.45))
+                                            TextField(tr("note.new_task_placeholder"), text: $editTaskTitle)
+                                                .textFieldStyle(.plain)
+                                                .font(.system(size: store.settings.fontSize))
+                                                .onSubmit { saveEditedTask(task, in: current.id) }
+                                            Button(tr("note.save")) {
+                                                saveEditedTask(task, in: current.id)
                                             }
-                                            if task.priority != .none {
-                                                Label(task.priority.label, systemImage: "flag.fill")
-                                                    .font(.system(size: 10.5))
-                                                    .foregroundStyle(task.priority.tint)
+                                            .buttonStyle(.borderedProminent)
+                                            .controlSize(.mini)
+                                            Button(tr("shortcuts.cancel")) {
+                                                editingTaskID = nil
+                                            }
+                                            .buttonStyle(.bordered)
+                                            .controlSize(.mini)
+                                        }
+                                        HStack(spacing: 6) {
+                                            Toggle(tr("note.reminder"), isOn: $editTaskIncludeDue)
+                                                .toggleStyle(.checkbox)
+                                                .font(.system(size: 10.5))
+                                            if editTaskIncludeDue {
+                                                DatePicker("", selection: $editTaskDue, displayedComponents: [.date, .hourAndMinute])
+                                                    .labelsHidden()
+                                                    .controlSize(.mini)
                                             }
                                         }
                                     }
-                                }
-                                Spacer()
-                                Menu {
-                                    ForEach(TaskPriority.allCases) { priority in
-                                        Button {
-                                            var updated = task
-                                            updated.priority = priority
-                                            store.syncTask(updated, in: current.id)
-                                        } label: {
-                                            if task.priority == priority {
-                                                Label(priority.label, systemImage: "checkmark")
-                                            } else {
-                                                Text(priority.label)
+                                    .padding(6)
+                                    .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                                } else {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(task.title)
+                                            .font(.system(size: store.settings.fontSize))
+                                            .strikethrough(task.isCompleted)
+                                            .foregroundStyle(task.isCompleted ? .white.opacity(0.4) : .white.opacity(0.92))
+                                            .contentShape(Rectangle())
+                                            .onTapGesture {
+                                                beginEditingTask(task)
+                                            }
+                                        if task.dueDate != nil || task.priority != .none {
+                                            HStack(spacing: 6) {
+                                                if let due = task.dueDate {
+                                                    Text(trDate(due))
+                                                        .font(.system(size: 10.5))
+                                                        .foregroundStyle(task.isDue ? current.accent.color : .white.opacity(0.45))
+                                                }
+                                                if task.priority != .none {
+                                                    Label(task.priority.label, systemImage: "flag.fill")
+                                                        .font(.system(size: 10.5))
+                                                        .foregroundStyle(task.priority.tint)
+                                                }
                                             }
                                         }
                                     }
-                                } label: {
-                                    Image(systemName: task.priority == .none ? "flag" : "flag.fill")
-                                        .font(.system(size: 10, weight: .semibold))
-                                        .foregroundStyle(task.priority == .none ? Color.white.opacity(0.28) : task.priority.tint)
+                                    Spacer()
+                                    Button {
+                                        beginEditingTask(task)
+                                    } label: {
+                                        Image(systemName: "pencil")
+                                            .font(.system(size: 9.5, weight: .semibold))
+                                            .foregroundStyle(.white.opacity(0.28))
+                                    }
+                                    .buttonStyle(.plain)
+                                    .help(tr("note.task_edit"))
+                                    Menu {
+                                        ForEach(TaskPriority.allCases) { priority in
+                                            Button {
+                                                var updated = task
+                                                updated.priority = priority
+                                                store.syncTask(updated, in: current.id)
+                                            } label: {
+                                                if task.priority == priority {
+                                                    Label(priority.label, systemImage: "checkmark")
+                                                } else {
+                                                    Text(priority.label)
+                                                }
+                                            }
+                                        }
+                                    } label: {
+                                        Image(systemName: task.priority == .none ? "flag" : "flag.fill")
+                                            .font(.system(size: 10, weight: .semibold))
+                                            .foregroundStyle(task.priority == .none ? Color.white.opacity(0.28) : task.priority.tint)
+                                    }
+                                    .menuStyle(.borderlessButton)
+                                    .menuIndicator(.hidden)
+                                    .fixedSize()
+                                    .help(tr("task.priority"))
+                                    Button {
+                                        store.deleteTask(task, in: current.id)
+                                    } label: {
+                                        Image(systemName: "xmark")
+                                            .font(.system(size: 9, weight: .semibold))
+                                            .foregroundStyle(.white.opacity(0.28))
+                                    }
+                                    .buttonStyle(.plain)
+                                    .help(tr("note.task_delete"))
                                 }
-                                .menuStyle(.borderlessButton)
-                                .menuIndicator(.hidden)
-                                .fixedSize()
-                                .help(tr("task.priority"))
-                                Button {
-                                    store.deleteTask(task, in: current.id)
-                                } label: {
-                                    Image(systemName: "xmark")
-                                        .font(.system(size: 9, weight: .semibold))
-                                        .foregroundStyle(.white.opacity(0.28))
-                                }
-                                .buttonStyle(.plain)
-                                .help(tr("note.task_delete"))
                             }
                             .listRowBackground(Color.clear)
                             .listRowSeparator(.hidden)
@@ -403,7 +455,7 @@ struct StickyDrawerView: View {
                 .foregroundStyle(.white.opacity(0.50))
 
                 Button {
-                    store.deleteNote(current.id)
+                    showDeleteConfirm = true
                 } label: {
                     Label(tr("note.delete"), systemImage: "trash")
                         .font(.system(size: 11))
@@ -411,6 +463,34 @@ struct StickyDrawerView: View {
                 .buttonStyle(.plain)
                 .foregroundStyle(.white.opacity(0.50))
                 .padding(.leading, 8)
+                .popover(isPresented: $showDeleteConfirm, arrowEdge: .top) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(tr("note.delete_confirm_title"))
+                            .font(.system(size: 12.5, weight: .semibold))
+                        Text(tr("note.delete_confirm_message"))
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        HStack(spacing: 8) {
+                            Spacer()
+                            Button(tr("shortcuts.cancel")) {
+                                showDeleteConfirm = false
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                            Button(tr("note.delete"), role: .destructive) {
+                                showDeleteConfirm = false
+                                store.deleteNote(current.id)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(.red)
+                            .controlSize(.small)
+                        }
+                    }
+                    .padding(12)
+                    .frame(width: 240)
+                    .preferredColorScheme(.dark)
+                }
 
                 Spacer()
 
@@ -431,7 +511,7 @@ struct StickyDrawerView: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 9)
         }
-        .frame(width: 344)
+        .frame(width: store.settings.drawerSize.drawerWidth)
         .frame(maxHeight: .infinity)
         .background {
             if store.settings.appleGlassStyle {
@@ -459,6 +539,8 @@ struct StickyDrawerView: View {
             showColorPicker = false
             showReminderPicker = false
             showQuickReminder = false
+            showDeleteConfirm = false
+            editingTaskID = nil
             newTaskTitle = ""
             includeDueDate = false
             newTaskPriority = .none
@@ -511,6 +593,23 @@ struct StickyDrawerView: View {
         .buttonStyle(.plain)
         .help(tr(helpKey))
         .accessibilityLabel(Text(tr(helpKey)))
+    }
+
+    private func beginEditingTask(_ task: TaskItem) {
+        editingTaskID = task.id
+        editTaskTitle = task.title
+        editTaskIncludeDue = task.dueDate != nil
+        editTaskDue = task.dueDate ?? Date().addingTimeInterval(3600)
+    }
+
+    private func saveEditedTask(_ task: TaskItem, in noteID: UUID) {
+        let trimmed = editTaskTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        var updated = task
+        updated.title = trimmed
+        updated.dueDate = editTaskIncludeDue ? editTaskDue : nil
+        store.syncTask(updated, in: noteID)
+        editingTaskID = nil
     }
 
     private func commitNewTask(to noteID: UUID) {
