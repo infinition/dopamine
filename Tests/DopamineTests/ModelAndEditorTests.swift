@@ -369,4 +369,191 @@ final class ModelAndEditorTests: XCTestCase {
         XCTAssertEqual(envelope?.text, "Title\nBody\n")
         XCTAssertNil(AppleNotesSync.parseNoteEnvelope("MISSING"))
     }
+
+    func testAppleNotesListParsingHandlesTabsAndDeletedFolders() {
+        let sep = AppleNotesSync.fieldSeparator
+        let rec = AppleNotesSync.recordSeparator
+        let raw = "id-1\(sep)Title\tWith\tTabs\(sep)Work\(rec)id-2\(sep)Old\(sep)Recently Deleted\(rec)id-3\(sep)Inbox\(sep)Notes\(rec)"
+        let parsed = AppleNotesSync.parseNoteList(raw)
+        XCTAssertEqual(parsed.count, 2)
+        XCTAssertEqual(parsed[0].id, "id-1")
+        XCTAssertEqual(parsed[0].title, "Title\tWith\tTabs")
+        XCTAssertEqual(parsed[0].folder, "Work")
+        XCTAssertEqual(parsed[1].id, "id-3")
+        XCTAssertEqual(parsed[1].title, "Inbox")
+    }
+
+    func testCaretBoldToggleOffAtEmptySelection() {
+        let textView = RichTextView(frame: NSRect(x: 0, y: 0, width: 240, height: 120))
+        let regular = NSFont.systemFont(ofSize: 13.5)
+        textView.textStorage?.setAttributedString(NSAttributedString(string: "Hello", attributes: [.font: regular]))
+        textView.typingAttributes[.font] = regular
+        textView.setSelectedRange(NSRange(location: 5, length: 0))
+
+        textView.toggleFontTrait(.boldFontMask)
+        let afterFirst = textView.typingAttributes[.font] as? NSFont
+        XCTAssertTrue(NSFontManager.shared.traits(of: afterFirst!).contains(.boldFontMask))
+
+        textView.toggleFontTrait(.boldFontMask)
+        let afterSecond = textView.typingAttributes[.font] as? NSFont
+        XCTAssertFalse(NSFontManager.shared.traits(of: afterSecond!).contains(.boldFontMask))
+    }
+
+    func testApplyFontSizeChangeScalesExistingRTF() {
+        let textView = RichTextView(frame: NSRect(x: 0, y: 0, width: 240, height: 120))
+        textView.isRichText = true
+        let manager = NSFontManager.shared
+        let bold = manager.convert(NSFont.systemFont(ofSize: 14), toHaveTrait: .boldFontMask)
+        textView.textStorage?.setAttributedString(NSAttributedString(string: "Bold text", attributes: [.font: bold]))
+
+        RichTextEditor.applyFontSizeChange(from: 14, to: 17.5, on: textView)
+
+        let updated = textView.textStorage?.attribute(.font, at: 0, effectiveRange: nil) as? NSFont
+        XCTAssertEqual(updated?.pointSize ?? 0, 17.5, accuracy: 0.01)
+        XCTAssertTrue(manager.traits(of: updated!).contains(.boldFontMask))
+    }
+
+    func testMarkdownListShortcuts() {
+        let textView = RichTextView(frame: NSRect(x: 0, y: 0, width: 240, height: 120))
+
+        textView.string = "-"
+        textView.setSelectedRange(NSRange(location: 1, length: 0))
+        XCTAssertTrue(textView.handleMarkdownListShortcut())
+        XCTAssertEqual(textView.string, RichListSupport.bulletMarker)
+
+        textView.string = "1."
+        textView.setSelectedRange(NSRange(location: 2, length: 0))
+        XCTAssertTrue(textView.handleMarkdownListShortcut())
+        XCTAssertEqual(textView.string, "1.\t")
+
+        textView.string = "[]"
+        textView.setSelectedRange(NSRange(location: 2, length: 0))
+        XCTAssertTrue(textView.handleMarkdownListShortcut())
+        XCTAssertEqual(textView.string, RichListSupport.uncheckedMarker)
+
+        textView.string = "[x]"
+        textView.setSelectedRange(NSRange(location: 3, length: 0))
+        XCTAssertTrue(textView.handleMarkdownListShortcut())
+        XCTAssertEqual(textView.string, RichListSupport.checkedMarker)
+    }
+
+    func testNumberedListAutoRenumbersOnInsertAndRemove() {
+        let textView = RichTextView(frame: NSRect(x: 0, y: 0, width: 240, height: 120))
+        textView.string = "First\nSecond\nThird"
+        textView.setSelectedRange(NSRange(location: 0, length: (textView.string as NSString).length))
+        textView.toggleList(.numbered)
+        XCTAssertEqual(textView.string, "1.\tFirst\n2.\tSecond\n3.\tThird")
+
+        // Place caret at end of "1.\tFirst" and press Return
+        textView.setSelectedRange(NSRange(location: 8, length: 0))
+        if let retEvent = NSEvent.keyEvent(
+            with: .keyDown,
+            location: .zero,
+            modifierFlags: [],
+            timestamp: 0,
+            windowNumber: 0,
+            context: nil,
+            characters: "\r",
+            charactersIgnoringModifiers: "\r",
+            isARepeat: false,
+            keyCode: 36
+        ) {
+            textView.keyDown(with: retEvent)
+        }
+        XCTAssertEqual(textView.string, "1.\tFirst\n2.\t\n3.\tSecond\n4.\tThird")
+
+        // Press Return again on the empty item 2 to remove it and renumber following items
+        if let retEvent = NSEvent.keyEvent(
+            with: .keyDown,
+            location: .zero,
+            modifierFlags: [],
+            timestamp: 0,
+            windowNumber: 0,
+            context: nil,
+            characters: "\r",
+            charactersIgnoringModifiers: "\r",
+            isARepeat: false,
+            keyCode: 36
+        ) {
+            textView.keyDown(with: retEvent)
+        }
+        XCTAssertEqual(textView.string, "1.\tFirst\n\n1.\tSecond\n2.\tThird")
+    }
+
+    func testDictationAppendPreservesRTFFormatting() throws {
+        let manager = NSFontManager.shared
+        let bold = manager.convert(NSFont.systemFont(ofSize: 13.5), toHaveTrait: .boldFontMask)
+        let original = NSAttributedString(string: "Important", attributes: [.font: bold])
+        let rtf = try XCTUnwrap(original.rtf(from: NSRange(location: 0, length: original.length), documentAttributes: [:]))
+
+        let updatedRTF = try XCTUnwrap(DopamineStore.appendPlainText("Dictated note", toRTF: rtf, fontSize: 13.5))
+        let decoded = try XCTUnwrap(NSAttributedString(rtf: updatedRTF, documentAttributes: nil))
+        XCTAssertEqual(decoded.string, "Important\nDictated note")
+        let firstFont = decoded.attribute(.font, at: 0, effectiveRange: nil) as? NSFont
+        XCTAssertTrue(manager.traits(of: firstFont!).contains(.boldFontMask))
+    }
+
+    func testMultiMonitorSharedInnerEdgeDetection() {
+        let leftMonitor = NSRect(x: 0, y: 0, width: 1920, height: 1080)
+        let rightMonitor = NSRect(x: 1920, y: 0, width: 2560, height: 1440)
+        let screens = [leftMonitor, rightMonitor]
+
+        XCTAssertTrue(EdgePanelController.isSharedInnerEdge(of: leftMonitor, edge: .right, allFrames: screens))
+        XCTAssertFalse(EdgePanelController.isSharedInnerEdge(of: leftMonitor, edge: .left, allFrames: screens))
+        XCTAssertTrue(EdgePanelController.isSharedInnerEdge(of: rightMonitor, edge: .left, allFrames: screens))
+        XCTAssertFalse(EdgePanelController.isSharedInnerEdge(of: rightMonitor, edge: .right, allFrames: screens))
+        XCTAssertFalse(EdgePanelController.isSharedInnerEdge(of: leftMonitor, edge: .right, allFrames: [leftMonitor]))
+    }
+
+    func testSettingsDecodeShortcutsDrawerSizeAndMonitorMode() throws {
+        let legacy = try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8))
+        XCTAssertEqual(legacy.drawerSize, .medium)
+        XCTAssertEqual(legacy.multiMonitorMode, .outerEdges)
+        XCTAssertEqual(legacy.shortcuts, .default)
+        XCTAssertTrue(legacy.shortcuts.toggleDrawer.isOptionLetterOnly)
+        XCTAssertFalse(legacy.shortcuts.dictation.isOptionLetterOnly)
+
+        let customJSON = """
+        {"drawerSize":"large","multiMonitorMode":"primaryOnly","shortcuts":{"toggleDrawer":{"key":"d","keyCode":2,"carbonModifiers":4352}}}
+        """
+        let custom = try JSONDecoder().decode(AppSettings.self, from: Data(customJSON.utf8))
+        XCTAssertEqual(custom.drawerSize, .large)
+        XCTAssertEqual(custom.multiMonitorMode, .primaryOnly)
+        XCTAssertEqual(custom.shortcuts.toggleDrawer.key, "d")
+        XCTAssertEqual(custom.shortcuts.dictation, ShortcutSettings.default.dictation)
+    }
+
+    func testNoteExporterMarkdownAndEncryptedBackupRoundTrip() throws {
+        let note = StickyNote(
+            title: "Project / Plan",
+            body: "Ship release",
+            tasks: [
+                TaskItem(title: "Write tests", isCompleted: true, priority: .high),
+                TaskItem(title: "Publish", isCompleted: false)
+            ]
+        )
+        let md = NoteExporter.markdown(for: note)
+        XCTAssertTrue(md.contains("# Project / Plan"))
+        XCTAssertTrue(md.contains("- [x] Write tests"))
+        XCTAssertTrue(md.contains("- [ ] Publish"))
+        XCTAssertTrue(md.contains("Ship release"))
+        XCTAssertEqual(NoteExporter.sanitizedFilename(for: "Project / Plan"), "Project - Plan")
+
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("DopamineExport-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let exportedCount = try NoteExporter.exportNotesToFolder([note, note], at: dir)
+        XCTAssertEqual(exportedCount, 2)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: dir.appendingPathComponent("Project - Plan.md").path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: dir.appendingPathComponent("Project - Plan-2.md").path))
+
+        let payload = VaultPayload(notes: [note], settings: AppSettings())
+        let encrypted = try NoteExporter.exportEncryptedBackup(payload: payload, passphrase: "secret-passphrase")
+        let restored = try NoteExporter.importEncryptedBackup(data: encrypted, passphrase: "secret-passphrase")
+        XCTAssertEqual(restored.notes.count, 1)
+        XCTAssertEqual(restored.notes.first?.title, "Project / Plan")
+
+        XCTAssertThrowsError(try NoteExporter.importEncryptedBackup(data: encrypted, passphrase: "wrong-passphrase")) { error in
+            XCTAssertEqual(error as? NoteExportError, .decryptionFailed)
+        }
+    }
 }

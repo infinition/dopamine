@@ -1109,14 +1109,16 @@ struct RichTextEditor: NSViewRepresentable {
     static func applyFontSizeChange(from oldSize: Double, to newSize: Double, on textView: NSTextView) {
         let ratio = oldSize > 0 ? CGFloat(newSize / oldSize) : 1.0
         let targetFont = NSFont.systemFont(ofSize: newSize)
-        textView.font = targetFont
         if let typingFont = textView.typingAttributes[.font] as? NSFont {
             let scaled = max(9.0, min(32.0, (typingFont.pointSize * ratio * 2).rounded() / 2))
             textView.typingAttributes[.font] = NSFontManager.shared.convert(typingFont, toSize: scaled)
         } else {
             textView.typingAttributes[.font] = targetFont
         }
-        guard let storage = textView.textStorage, storage.length > 0 else { return }
+        guard let storage = textView.textStorage, storage.length > 0 else {
+            textView.font = targetFont
+            return
+        }
         let fullRange = NSRange(location: 0, length: storage.length)
         var replacements: [(NSRange, NSFont)] = []
         storage.enumerateAttribute(.font, in: fullRange, options: []) { value, range, _ in
@@ -1149,7 +1151,6 @@ struct RichTextEditor: NSViewRepresentable {
             ]
             textView.textStorage?.setAttributedString(NSAttributedString(string: plainText, attributes: attrs))
         }
-        textView.font = NSFont.systemFont(ofSize: fontSize)
         textView.typingAttributes[.font] = NSFont.systemFont(ofSize: fontSize)
         textView.isContinuousSpellCheckingEnabled = true
         return migrated
