@@ -184,6 +184,21 @@ final class DopamineStore {
         }
     }
 
+    func exportPayload() -> VaultPayload {
+        VaultPayload(notes: notes, settings: settings)
+    }
+
+    @discardableResult
+    func importBackupNotes(_ imported: [StickyNote]) -> Int {
+        let existingIDs = Set(notes.map(\.id))
+        let newNotes = imported.filter { !existingIDs.contains($0.id) }
+        guard !newNotes.isEmpty else { return 0 }
+        notes.append(contentsOf: newNotes)
+        persist()
+        scheduleNextDueTimer()
+        return newNotes.count
+    }
+
     func flushPersist() {
         commitPendingDeletion()
         pendingPersistTask?.cancel()
