@@ -56,14 +56,23 @@ struct EdgeOverlayContainer: View {
     }
 
     var body: some View {
-        Group {
-            if store.settings.edge.isVertical {
+        ZStack {
+            if let tuckedNote = store.tuckedPinnedNote {
+                tuckedLayout(note: tuckedNote)
+                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
+            } else if store.settings.edge.isVertical {
                 verticalLayout
+                    .transition(.opacity)
             } else {
                 horizontalLayout
+                    .transition(.opacity)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onChange(of: store.isDrawerOpen) { _, _ in
+            onLayoutNeedUpdate()
+        }
+        .onChange(of: store.isPinnedTucked) { _, _ in
             onLayoutNeedUpdate()
         }
         .onChange(of: store.isRailHovered) { _, _ in
@@ -77,6 +86,20 @@ struct EdgeOverlayContainer: View {
         }
         .onChange(of: store.isTransientPopupOpen) { _, _ in
             onPopupStateChange()
+        }
+    }
+
+    @ViewBuilder private func tuckedLayout(note: StickyNote) -> some View {
+        PinnedTuckHandle(store: store, note: note)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: edgeAlignment)
+    }
+
+    private var edgeAlignment: Alignment {
+        switch store.settings.edge {
+        case .right: return .trailing
+        case .left: return .leading
+        case .top: return .top
+        case .bottom: return .bottom
         }
     }
 
@@ -480,5 +503,108 @@ struct EdgeTabsRail: View {
         .animation(.spring(response: 0.26, dampingFraction: 0.72), value: hoveringNewNote)
         .onHover { hoveringNewNote = $0 }
         .transition(.opacity)
+    }
+}
+
+struct PinnedTuckHandle: View {
+    @Bindable var store: DopamineStore
+    let note: StickyNote
+
+    @State private var isHovered = false
+
+    private var edge: ScreenEdge { store.settings.edge }
+    private var title: String { note.title.isEmpty ? tr("note.untitled") : note.title }
+    private var shape: EdgeTabShape { EdgeTabShape(edge: edge) }
+
+    private var handleSize: CGSize {
+        edge.isVertical ? CGSize(width: 42, height: 144) : CGSize(width: 144, height: 42)
+    }
+
+    private var scaleAnchor: UnitPoint {
+        switch edge {
+        case .right: return .trailing
+        case .left: return .leading
+        case .top: return .top
+        case .bottom: return .bottom
+        }
+    }
+
+    private var hoverOffset: CGSize {
+        switch edge {
+        case .right: return CGSize(width: -3, height: 0)
+        case .left: return CGSize(width: 3, height: 0)
+        case .top: return CGSize(width: 0, height: 3)
+        case .bottom: return CGSize(width: 0, height: -3)
+        }
+    }
+
+    var body: some View {
+        Button {
+            store.openNote(note.id)
+        } label: {
+            ZStack {
+                shape.fill(note.accent.color.opacity(isHovered ? 1.0 : 0.94))
+                shape.fill(
+                    LinearGradient(
+                        colors: [Color.white.opacity(0.12), Color.black.opacity(0.18)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                handleContent
+            }
+            .frame(width: handleSize.width, height: handleSize.height)
+            .clipShape(shape)
+            .overlay(
+                shape.stroke(
+                    Color.white.opacity(isHovered ? 0.62 : 0.16),
+                    lineWidth: isHovered ? 1.5 : 1
+                )
+            )
+            .shadow(color: .black.opacity(0.36), radius: isHovered ? 12 : 8, x: 0, y: 3)
+            .scaleEffect(isHovered ? 1.05 : 1.0, anchor: scaleAnchor)
+            .offset(isHovered ? hoverOffset : .zero)
+            .animation(.spring(response: 0.26, dampingFraction: 0.74), value: isHovered)
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .help(tr("note.tucked_help"))
+        .accessibilityLabel(Text(tr("note.tucked_help")))
+        .onHover { isHovered = $0 }
+    }
+
+    @ViewBuilder private var handleContent: some View {
+        if edge.isVertical {
+            VStack(spacing: 7) {
+                pinIcon
+                Text(title)
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.97))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .frame(width: 94, alignment: .leading)
+                    .rotationEffect(.degrees(-90))
+                    .frame(width: 22, height: 94)
+            }
+        } else {
+            HStack(spacing: 7) {
+                pinIcon
+                Text(title)
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.97))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .frame(maxWidth: 92, alignment: .leading)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10)
+        }
+    }
+
+    private var pinIcon: some View {
+        Image(systemName: "pin.fill")
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(.white.opacity(0.95))
+            .shadow(color: .black.opacity(0.25), radius: 1, x: 0, y: 1)
     }
 }

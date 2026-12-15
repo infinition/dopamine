@@ -21,9 +21,12 @@ final class EdgePanelController {
     private var openSearchWindow: () -> Void
     private var openNewNotePicker: () -> Void
     private var wasDrawerOpen = false
+    private var wasTucked = false
     private var pointerInside = false
     private var closeWorkItem: DispatchWorkItem?
     private var closeGeneration: Int = 0
+    private var focusTuckWorkItem: DispatchWorkItem?
+    private var focusTuckGeneration: Int = 0
     private var revealWorkItem: DispatchWorkItem?
     private var mouseMonitors: [Any] = []
 
@@ -34,6 +37,8 @@ final class EdgePanelController {
     private let horizontalHoverHeight: CGFloat = 60
     private let horizontalOpenWidth: CGFloat = 360
     private let openPanelHeight: CGFloat = 550
+    private let tuckPanelWidth: CGFloat = 50
+    private let tuckPanelHeight: CGFloat = 150
 
     init(
         store: DopamineStore,
@@ -62,6 +67,7 @@ final class EdgePanelController {
     deinit {
         mouseMonitors.forEach { NSEvent.removeMonitor($0) }
         closeWorkItem?.cancel()
+        focusTuckWorkItem?.cancel()
         revealWorkItem?.cancel()
     }
 
@@ -113,23 +119,43 @@ final class EdgePanelController {
 
     private func layoutDidChange() {
         let open = store.isDrawerOpen
+        let tucked = store.hasTuckedPinnedNote
         let becameOpen = open && !wasDrawerOpen
+        let becameTucked = tucked && !wasTucked
+        let closedFromOpen = !open && wasDrawerOpen
         wasDrawerOpen = open
+        wasTucked = tucked
         panel.allowsKeyFocus = open
         if becameOpen {
             cancelCloseWorkItem()
+            cancelFocusTuckWorkItem()
             panel.makeKey()
+        } else if closedFromOpen {
+            cancelFocusTuckWorkItem()
+            if panel.isKeyWindow {
+                panel.resignKey()
+            }
+        }
+        if becameTucked {
+            cancelFocusTuckWorkItem()
+            pointerInside = pointerIsInside(NSEvent.mouseLocation)
         }
         reposition(animated: true)
     }
 
     private func popupStateDidChange() {
-        refreshHoverState()
+        if store.isTransientPopupOpen {
+            cancelCloseWorkItem()
+            cancelFocusTuckWorkItem()
+        } else {
+            refreshHoverState()
+        }
     }
 
     /// Reinitialise le survol et replace le panneau apres un changement de bord.
     func edgeDidChange() {
         cancelCloseWorkItem()
+        cancelFocusTuckWorkItem()
         revealWorkItem?.cancel()
         revealWorkItem = nil
         store.cancelTabPull()
@@ -152,8 +178,19 @@ final class EdgePanelController {
         screenContainingMouse() ?? NSScreen.main ?? NSScreen.screens.first
     }
 
-    private func desiredSize(open: Bool, hovered: Bool, edge: ScreenEdge, noteCount: Int) -> NSSize {
+    private func desiredSize(
+        open: Bool,
+        hovered: Bool,
+        edge: ScreenEdge,
+        noteCount: Int,
+        tucked: Bool = false
+    ) -> NSSize {
         let count = CGFloat(max(noteCount, 0))
+        if tucked {
+            return edge.isVertical
+                ? NSSize(width: tuckPanelWidth, height: tuckPanelHeight)
+                : NSSize(width: tuckPanelHeight, height: tuckPanelWidth)
+        }
         if !open && !hovered {
             return NSSize(width: hiddenThickness, height: hiddenThickness)
         }
@@ -217,14 +254,16 @@ final class EdgePanelController {
         guard let screen = targetScreen() else { return }
         let visible = screen.visibleFrame
         let edge = store.settings.edge
-        let active = store.isDrawerOpen || store.isRailHovered
+        let tucked = store.hasTuckedPinnedNote
+        let active = store.isDrawerOpen || store.isRailHovered || tucked
         panel.ignoresMouseEvents = !active
         let size = clampedSize(
             desiredSize(
                 open: store.isDrawerOpen,
                 hovered: store.isRailHovered,
                 edge: edge,
-                noteCount: store.activeNotes.count
+                noteCount: store.activeNotes.count,
+                tucked: tucked
             ),
             visible: visible
         )
@@ -274,6 +313,23 @@ final class EdgePanelController {
         return frame(for: size, edge: edge, visible: visible)
     }
 
+    private func tuckedFrame() -> NSRect? {
+        guard let screen = panel.screen ?? targetScreen() else { return nil }
+        let visible = screen.visibleFrame
+        let edge = store.settings.edge
+        let size = clampedSize(
+            desiredSize(
+                open: false,
+                hovered: false,
+                edge: edge,
+                noteCount: store.activeNotes.count,
+                tucked: true
+            ),
+            visible: visible
+        )
+        return frame(for: size, edge: edge, visible: visible)
+    }
+
     private func edgeTriggerContains(_ location: NSPoint) -> Bool {
         guard let screen = screenContainingMouse() ?? panel.screen ?? targetScreen() else { return false }
         let visible = screen.visibleFrame
@@ -298,6 +354,9 @@ final class EdgePanelController {
     }
 
     private func pointerIsInside(_ location: NSPoint) -> Bool {
+        if store.hasTuckedPinnedNote {
+            return tuckedFrame()?.contains(location) ?? false
+        }
         if store.isDrawerOpen {
             if store.isTransientPopupOpen {
                 return true
@@ -319,6 +378,12 @@ final class EdgePanelController {
         pointerInside = inside
 
         if inside {
+            if let pinned = store.tuckedPinnedNote {
+                revealWorkItem?.cancel()
+                revealWorkItem = nil
+                store.openNote(pinned.id)
+                return
+            }
             if !store.isRailHovered {
                 let delay = store.settings.edgeRevealDelay
                 if delay <= 0.001 {
@@ -372,7 +437,13 @@ final class EdgePanelController {
                         self.store.isRailHovered = false
                     }
                 }
-                self.store.closeDrawerIfUnpinned()
+                self.cancelFocusTuckWorkItem()
+                if self.store.isPinnedDrawerOpen {
+                    guard !self.store.isTransientPopupOpen else { return }
+                    self.store.tuckPinnedDrawer()
+                } else {
+                    self.store.closeDrawerIfUnpinned()
+                }
             }
         }
         closeWorkItem = item
@@ -381,6 +452,46 @@ final class EdgePanelController {
         } else {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
         }
+    }
+
+    private func panelDidResignKey() {
+        guard store.isPinnedDrawerOpen, !store.isTransientPopupOpen else { return }
+        if NSApp.isActive, NSApp.keyWindow !== panel { return }
+        scheduleFocusLossTuck()
+    }
+
+    private func panelDidBecomeKey() {
+        cancelFocusTuckWorkItem()
+        cancelCloseWorkItem()
+    }
+
+    private func cancelFocusTuckWorkItem() {
+        focusTuckGeneration &+= 1
+        focusTuckWorkItem?.cancel()
+        focusTuckWorkItem = nil
+    }
+
+    private func scheduleFocusLossTuck() {
+        cancelFocusTuckWorkItem()
+        guard store.isPinnedDrawerOpen, !store.isTransientPopupOpen else { return }
+        // Laisse aux fenetres internes et aux popovers le temps de prendre le focus.
+        let delay: TimeInterval = 0.18
+        focusTuckGeneration &+= 1
+        let generation = focusTuckGeneration
+        let item = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.focusTuckGeneration == generation else { return }
+                self.focusTuckWorkItem = nil
+                guard self.store.isPinnedDrawerOpen,
+                      !self.panel.isKeyWindow,
+                      !self.store.isTransientPopupOpen else { return }
+                if NSApp.isActive, NSApp.keyWindow !== self.panel { return }
+                self.cancelCloseWorkItem()
+                self.store.tuckPinnedDrawer()
+            }
+        }
+        focusTuckWorkItem = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
     }
 
     private func observeWorkspaceChanges() {
@@ -403,6 +514,51 @@ final class EdgePanelController {
             MainActor.assumeIsolated {
                 self?.panel.orderFrontRegardless()
                 self?.reposition(animated: false)
+            }
+        }
+
+        NotificationCenter.default.addObserver(
+            forName: NSWindow.didResignKeyNotification,
+            object: panel,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.panelDidResignKey()
+            }
+        }
+
+        NotificationCenter.default.addObserver(
+            forName: NSWindow.didBecomeKeyNotification,
+            object: panel,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.panelDidBecomeKey()
+            }
+        }
+
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.didResignActiveNotification,
+            object: NSApp,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.scheduleFocusLossTuck()
+            }
+        }
+
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                if let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                   app.processIdentifier == ProcessInfo.processInfo.processIdentifier {
+                    return
+                }
+                self.scheduleFocusLossTuck()
             }
         }
     }

@@ -16,6 +16,7 @@ final class DopamineStore {
     var activeNoteID: UUID? = nil
     var isRailHovered: Bool = false
     var isDrawerOpen: Bool = false
+    var isPinnedTucked: Bool = false
     var isTransientPopupOpen: Bool = false
     var hoveredTabID: UUID? = nil
     var pullingNoteID: UUID? = nil
@@ -48,6 +49,21 @@ final class DopamineStore {
     var selectedNote: StickyNote? {
         guard let id = activeNoteID else { return nil }
         return notes.first { $0.id == id }
+    }
+
+    var isPinnedDrawerOpen: Bool {
+        isDrawerOpen && selectedNote?.isPinned == true
+    }
+
+    var tuckedPinnedNote: StickyNote? {
+        guard isPinnedTucked, let note = selectedNote, note.isPinned, !note.isArchived else {
+            return nil
+        }
+        return note
+    }
+
+    var hasTuckedPinnedNote: Bool {
+        tuckedPinnedNote != nil
     }
 
     var anyNoteDue: Bool {
@@ -181,6 +197,7 @@ final class DopamineStore {
         if isDrawerOpen {
             resetPullState(animated: false)
             withAnimation(.spring(response: 0.26, dampingFraction: 0.88)) {
+                isPinnedTucked = false
                 isDrawerOpen = false
             }
         } else {
@@ -356,6 +373,7 @@ final class DopamineStore {
         }
         activeNoteID = id
         withAnimation(.spring(response: 0.28, dampingFraction: 0.84)) {
+            isPinnedTucked = false
             isDrawerOpen = true
         }
         if settings.syncAppleNotes {
@@ -369,6 +387,16 @@ final class DopamineStore {
         if let selected = selectedNote, selected.isPinned { return }
         resetPullState(animated: false)
         withAnimation(.spring(response: 0.25, dampingFraction: 0.88)) {
+            isPinnedTucked = false
+            isDrawerOpen = false
+        }
+    }
+
+    func tuckPinnedDrawer() {
+        guard isPinnedDrawerOpen else { return }
+        resetPullState(animated: false)
+        withAnimation(.spring(response: 0.26, dampingFraction: 0.86)) {
+            isPinnedTucked = true
             isDrawerOpen = false
         }
     }
@@ -376,6 +404,7 @@ final class DopamineStore {
     func closeDrawer() {
         resetPullState(animated: false)
         withAnimation(.spring(response: 0.25, dampingFraction: 0.88)) {
+            isPinnedTucked = false
             isDrawerOpen = false
         }
     }
@@ -385,6 +414,9 @@ final class DopamineStore {
         var copy = updated
         copy.updatedAt = Date()
         notes[idx] = copy
+        if copy.id == activeNoteID, !copy.isPinned, isPinnedTucked {
+            isPinnedTucked = false
+        }
         persist()
         scheduleNextDueTimer()
         scheduleNotesPush(for: copy.id)
@@ -476,7 +508,10 @@ final class DopamineStore {
         guard let idx = notes.firstIndex(where: { $0.id == id }) else { return }
         notes[idx].isArchived = true
         notes[idx].isPinned = false
-        if activeNoteID == id { isDrawerOpen = false }
+        if activeNoteID == id {
+            isPinnedTucked = false
+            isDrawerOpen = false
+        }
         persist()
         scheduleNextDueTimer()
     }
@@ -500,6 +535,7 @@ final class DopamineStore {
         notes.removeAll { $0.id == id }
         if activeNoteID == id {
             activeNoteID = nil
+            isPinnedTucked = false
             isDrawerOpen = false
         }
         persist()
