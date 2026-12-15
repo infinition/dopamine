@@ -29,6 +29,8 @@ final class EdgePanelController {
     private var focusTuckGeneration: Int = 0
     private var revealWorkItem: DispatchWorkItem?
     private var mouseMonitors: [Any] = []
+    private let frameAnimator = PanelFrameAnimator()
+    private var lastRequestedFrame: NSRect?
 
     private let hiddenThickness: CGFloat = 1
     private let edgeTriggerThickness: CGFloat = 4
@@ -69,6 +71,9 @@ final class EdgePanelController {
         closeWorkItem?.cancel()
         focusTuckWorkItem?.cancel()
         revealWorkItem?.cancel()
+        MainActor.assumeIsolated {
+            frameAnimator.cancel()
+        }
     }
 
     private func configurePanel() {
@@ -122,6 +127,7 @@ final class EdgePanelController {
         let tucked = store.hasTuckedPinnedNote
         let becameOpen = open && !wasDrawerOpen
         let becameTucked = tucked && !wasTucked
+        let becameUntucked = !tucked && wasTucked
         let closedFromOpen = !open && wasDrawerOpen
         wasDrawerOpen = open
         wasTucked = tucked
@@ -140,7 +146,13 @@ final class EdgePanelController {
             cancelFocusTuckWorkItem()
             pointerInside = pointerIsInside(NSEvent.mouseLocation)
         }
-        reposition(animated: true)
+        if becameTucked {
+            reposition(animated: true, spring: .tuck)
+        } else if becameUntucked {
+            reposition(animated: true, spring: open ? .untuck : .tuck)
+        } else {
+            reposition(animated: true)
+        }
     }
 
     private func popupStateDidChange() {
@@ -250,7 +262,7 @@ final class EdgePanelController {
         }
     }
 
-    func reposition(animated: Bool) {
+    func reposition(animated: Bool, spring: PanelMotion.FrameSpring? = nil) {
         guard let screen = targetScreen() else { return }
         let visible = screen.visibleFrame
         let edge = store.settings.edge
@@ -269,15 +281,37 @@ final class EdgePanelController {
         )
         let frame = frame(for: size, edge: edge, visible: visible)
 
+        if animated, frameAnimator.isRunning, let lastRequestedFrame,
+           Self.framesApproximatelyEqual(lastRequestedFrame, frame) {
+            return
+        }
+
+        if animated, let spring {
+            frameAnimator.animate(panel: panel, to: frame, spring: spring)
+            lastRequestedFrame = frame
+            return
+        }
+
         if animated {
+            frameAnimator.cancel()
+            lastRequestedFrame = frame
             NSAnimationContext.runAnimationGroup { ctx in
                 ctx.duration = 0.2
                 ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
                 panel.animator().setFrame(frame, display: true)
             }
         } else {
+            frameAnimator.cancel()
             panel.setFrame(frame, display: true)
+            lastRequestedFrame = frame
         }
+    }
+
+    private static func framesApproximatelyEqual(_ lhs: NSRect, _ rhs: NSRect) -> Bool {
+        abs(lhs.origin.x - rhs.origin.x) < 0.5
+            && abs(lhs.origin.y - rhs.origin.y) < 0.5
+            && abs(lhs.width - rhs.width) < 0.5
+            && abs(lhs.height - rhs.height) < 0.5
     }
 
     // MARK: - Pointer tracking
@@ -561,5 +595,88 @@ final class EdgePanelController {
                 self.scheduleFocusLossTuck()
             }
         }
+    }
+}
+
+/// Anime le cadre du panneau avec la meme reponse de ressort que son contenu.
+@MainActor
+private final class PanelFrameAnimator {
+    private weak var panel: NSPanel?
+    private var timer: Timer?
+    private var startTime: CFTimeInterval = 0
+    private var fromFrame: NSRect = .zero
+    private var toFrame: NSRect = .zero
+    private var response: Double = 0.38
+    private var damping: Double = 0.88
+
+    var isRunning: Bool { timer != nil }
+
+    func cancel() {
+        timer?.invalidate()
+        timer = nil
+        panel = nil
+    }
+
+    func animate(panel: NSPanel, to target: NSRect, spring: PanelMotion.FrameSpring) {
+        cancel()
+        let from = panel.frame
+        let delta = abs(from.origin.x - target.origin.x)
+            + abs(from.origin.y - target.origin.y)
+            + abs(from.width - target.width)
+            + abs(from.height - target.height)
+        guard delta > 0.5 else {
+            panel.setFrame(target, display: true)
+            return
+        }
+        self.panel = panel
+        fromFrame = from
+        toFrame = target
+        response = spring.response
+        damping = spring.damping
+        startTime = CACurrentMediaTime()
+        let timer = Timer(timeInterval: 1.0 / 120.0, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.tick()
+            }
+        }
+        timer.tolerance = 0.002
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+    }
+
+    private func tick() {
+        guard let panel else {
+            cancel()
+            return
+        }
+        let elapsed = CACurrentMediaTime() - startTime
+        if elapsed >= response * 1.55 {
+            panel.setFrame(toFrame, display: true)
+            cancel()
+            return
+        }
+        let progress = Self.springProgress(elapsed: elapsed, response: response, damping: damping)
+        let frame = NSRect(
+            x: fromFrame.origin.x + (toFrame.origin.x - fromFrame.origin.x) * progress,
+            y: fromFrame.origin.y + (toFrame.origin.y - fromFrame.origin.y) * progress,
+            width: fromFrame.width + (toFrame.width - fromFrame.width) * progress,
+            height: fromFrame.height + (toFrame.height - fromFrame.height) * progress
+        )
+        panel.setFrame(frame, display: true)
+    }
+
+    private static func springProgress(elapsed: CFTimeInterval, response: Double, damping: Double) -> CGFloat {
+        let omega = 2 * Double.pi / response
+        if damping < 1 {
+            let omegaD = omega * sqrt(1 - damping * damping)
+            let envelope = exp(-damping * omega * elapsed)
+            let value = 1 - envelope * (
+                cos(omegaD * elapsed)
+                    + (damping / sqrt(1 - damping * damping)) * sin(omegaD * elapsed)
+            )
+            return CGFloat(value)
+        }
+        let value = 1 - exp(-omega * elapsed) * (1 + omega * elapsed)
+        return CGFloat(value)
     }
 }

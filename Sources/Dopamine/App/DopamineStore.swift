@@ -360,6 +360,7 @@ final class DopamineStore {
     }
 
     func openNote(_ id: UUID) {
+        let returningFromTuck = isPinnedTucked
         resetPullState(animated: false)
         if activeNoteID != id {
             var unpinned = false
@@ -372,7 +373,7 @@ final class DopamineStore {
             }
         }
         activeNoteID = id
-        withAnimation(.spring(response: 0.28, dampingFraction: 0.84)) {
+        withAnimation(returningFromTuck ? PanelMotion.untuckAnimation : .spring(response: 0.28, dampingFraction: 0.84)) {
             isPinnedTucked = false
             isDrawerOpen = true
         }
@@ -395,7 +396,7 @@ final class DopamineStore {
     func tuckPinnedDrawer() {
         guard isPinnedDrawerOpen else { return }
         resetPullState(animated: false)
-        withAnimation(.spring(response: 0.26, dampingFraction: 0.86)) {
+        withAnimation(PanelMotion.tuckAnimation) {
             isPinnedTucked = true
             isDrawerOpen = false
         }

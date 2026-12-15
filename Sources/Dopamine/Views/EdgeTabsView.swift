@@ -59,7 +59,7 @@ struct EdgeOverlayContainer: View {
         ZStack {
             if let tuckedNote = store.tuckedPinnedNote {
                 tuckedLayout(note: tuckedNote)
-                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                    .transition(tuckHandleTransition)
             } else if store.settings.edge.isVertical {
                 verticalLayout
                     .transition(.opacity)
@@ -103,13 +103,48 @@ struct EdgeOverlayContainer: View {
         }
     }
 
+    private var edgeAnchor: UnitPoint {
+        switch store.settings.edge {
+        case .right: return .trailing
+        case .left: return .leading
+        case .top: return .top
+        case .bottom: return .bottom
+        }
+    }
+
+    private var drawerTransition: AnyTransition {
+        let offset: CGSize
+        switch store.settings.edge {
+        case .right: offset = CGSize(width: 20, height: 0)
+        case .left: offset = CGSize(width: -20, height: 0)
+        case .top: offset = CGSize(width: 0, height: -20)
+        case .bottom: offset = CGSize(width: 0, height: 20)
+        }
+        return .opacity
+            .combined(with: .scale(scale: 0.97, anchor: edgeAnchor))
+            .combined(with: .offset(x: offset.width, y: offset.height))
+    }
+
+    private var tuckHandleTransition: AnyTransition {
+        let offset: CGSize
+        switch store.settings.edge {
+        case .right: offset = CGSize(width: 22, height: 0)
+        case .left: offset = CGSize(width: -22, height: 0)
+        case .top: offset = CGSize(width: 0, height: -22)
+        case .bottom: offset = CGSize(width: 0, height: 22)
+        }
+        return .opacity
+            .combined(with: .scale(scale: 0.72, anchor: edgeAnchor))
+            .combined(with: .offset(x: offset.width, y: offset.height))
+    }
+
     @ViewBuilder private var verticalLayout: some View {
         let edge = store.settings.edge
         HStack(spacing: 8) {
             if edge == .right {
                 if showsDrawer, let note = store.selectedNote {
                     StickyDrawerView(store: store, note: note, onOpenSearch: onOpenSearch)
-                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                        .transition(drawerTransition)
                 }
                 if showsDrawer {
                     Spacer(minLength: 0)
@@ -119,7 +154,7 @@ struct EdgeOverlayContainer: View {
                 EdgeTabsRail(store: store, onOpenNewNotePicker: onOpenNewNotePicker)
                 if showsDrawer, let note = store.selectedNote {
                     StickyDrawerView(store: store, note: note, onOpenSearch: onOpenSearch)
-                        .transition(.move(edge: .leading).combined(with: .opacity))
+                        .transition(drawerTransition)
                 }
                 if showsDrawer {
                     Spacer(minLength: 0)
@@ -136,14 +171,14 @@ struct EdgeOverlayContainer: View {
             if edge == .bottom {
                 if showsDrawer, let note = store.selectedNote {
                     StickyDrawerView(store: store, note: note, onOpenSearch: onOpenSearch)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .transition(drawerTransition)
                 }
                 EdgeTabsRail(store: store, onOpenNewNotePicker: onOpenNewNotePicker)
             } else {
                 EdgeTabsRail(store: store, onOpenNewNotePicker: onOpenNewNotePicker)
                 if showsDrawer, let note = store.selectedNote {
                     StickyDrawerView(store: store, note: note, onOpenSearch: onOpenSearch)
-                        .transition(.move(edge: .top).combined(with: .opacity))
+                        .transition(drawerTransition)
                 }
             }
         }
@@ -607,7 +642,7 @@ struct PinnedTuckHandle: View {
             .shadow(color: .black.opacity(0.36), radius: isHovered ? 12 : 8, x: 0, y: 3)
             .scaleEffect(isHovered ? 1.05 : 1.0, anchor: scaleAnchor)
             .offset(isHovered ? hoverOffset : .zero)
-            .animation(.spring(response: 0.26, dampingFraction: 0.74), value: isHovered)
+            .animation(.spring(response: 0.32, dampingFraction: 0.72), value: isHovered)
             .contentShape(shape)
         }
         .buttonStyle(.plain)
