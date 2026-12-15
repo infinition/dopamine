@@ -602,18 +602,18 @@ final class EdgePanelController {
 @MainActor
 private final class PanelFrameAnimator {
     private weak var panel: NSPanel?
-    private var timer: Timer?
+    private var displayLink: CADisplayLink?
     private var startTime: CFTimeInterval = 0
     private var fromFrame: NSRect = .zero
     private var toFrame: NSRect = .zero
-    private var response: Double = 0.38
-    private var damping: Double = 0.88
+    private var response: Double = 0.64
+    private var damping: Double = 0.90
 
-    var isRunning: Bool { timer != nil }
+    var isRunning: Bool { displayLink != nil }
 
     func cancel() {
-        timer?.invalidate()
-        timer = nil
+        displayLink?.invalidate()
+        displayLink = nil
         panel = nil
     }
 
@@ -634,14 +634,13 @@ private final class PanelFrameAnimator {
         response = spring.response
         damping = spring.damping
         startTime = CACurrentMediaTime()
-        let timer = Timer(timeInterval: 1.0 / 120.0, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.tick()
-            }
-        }
-        timer.tolerance = 0.002
-        RunLoop.main.add(timer, forMode: .common)
-        self.timer = timer
+        let link = panel.displayLink(target: self, selector: #selector(displayLinkFired(_:)))
+        link.add(to: .main, forMode: .common)
+        displayLink = link
+    }
+
+    @objc private func displayLinkFired(_ link: CADisplayLink) {
+        tick()
     }
 
     private func tick() {
@@ -650,7 +649,7 @@ private final class PanelFrameAnimator {
             return
         }
         let elapsed = CACurrentMediaTime() - startTime
-        if elapsed >= response * 1.55 {
+        if elapsed >= response * 1.6 {
             panel.setFrame(toFrame, display: true)
             cancel()
             return

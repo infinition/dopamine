@@ -2,9 +2,9 @@ import SwiftUI
 
 /// Parametres de mouvement partages entre le panneau et son contenu.
 enum PanelMotion {
-    static let tuckResponse: Double = 0.38
-    static let tuckDamping: Double = 0.88
-    static let untuckResponse: Double = 0.36
+    static let tuckResponse: Double = 0.64
+    static let tuckDamping: Double = 0.90
+    static let untuckResponse: Double = 0.70
     static let untuckDamping: Double = 0.82
 
     static var tuckAnimation: Animation {

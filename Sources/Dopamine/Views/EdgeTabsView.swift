@@ -115,26 +115,26 @@ struct EdgeOverlayContainer: View {
     private var drawerTransition: AnyTransition {
         let offset: CGSize
         switch store.settings.edge {
-        case .right: offset = CGSize(width: 20, height: 0)
-        case .left: offset = CGSize(width: -20, height: 0)
-        case .top: offset = CGSize(width: 0, height: -20)
-        case .bottom: offset = CGSize(width: 0, height: 20)
+        case .right: offset = CGSize(width: 34, height: 0)
+        case .left: offset = CGSize(width: -34, height: 0)
+        case .top: offset = CGSize(width: 0, height: -34)
+        case .bottom: offset = CGSize(width: 0, height: 34)
         }
         return .opacity
-            .combined(with: .scale(scale: 0.97, anchor: edgeAnchor))
+            .combined(with: .scale(scale: 0.92, anchor: edgeAnchor))
             .combined(with: .offset(x: offset.width, y: offset.height))
     }
 
     private var tuckHandleTransition: AnyTransition {
         let offset: CGSize
         switch store.settings.edge {
-        case .right: offset = CGSize(width: 22, height: 0)
-        case .left: offset = CGSize(width: -22, height: 0)
-        case .top: offset = CGSize(width: 0, height: -22)
-        case .bottom: offset = CGSize(width: 0, height: 22)
+        case .right: offset = CGSize(width: 28, height: 0)
+        case .left: offset = CGSize(width: -28, height: 0)
+        case .top: offset = CGSize(width: 0, height: -28)
+        case .bottom: offset = CGSize(width: 0, height: 28)
         }
         return .opacity
-            .combined(with: .scale(scale: 0.72, anchor: edgeAnchor))
+            .combined(with: .scale(scale: 0.58, anchor: edgeAnchor))
             .combined(with: .offset(x: offset.width, y: offset.height))
     }
 
