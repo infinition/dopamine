@@ -42,6 +42,7 @@ final class DopamineStore {
     private var pullTimer: Timer?
     private var pullStartTime: Date?
     private var tuckAnimationTask: Task<Void, Never>?
+    private var pinnedHideTask: Task<Void, Never>?
     private let pullDelaySeconds: TimeInterval = 0.18
     private let pullDuration: TimeInterval = 1.15
 
@@ -198,6 +199,7 @@ final class DopamineStore {
     func toggleDrawer() {
         if isDrawerOpen {
             resetPullState(animated: false)
+            cancelPinnedHideTask()
             clearTuckAnimationState()
             withAnimation(.spring(response: 0.26, dampingFraction: 0.88)) {
                 isPinnedTucked = false
@@ -364,6 +366,7 @@ final class DopamineStore {
 
     func openNote(_ id: UUID) {
         let returningFromTuck = isPinnedTucked
+        cancelPinnedHideTask()
         resetPullState(animated: false)
         if activeNoteID != id {
             var unpinned = false
@@ -396,6 +399,7 @@ final class DopamineStore {
     func closeDrawerIfUnpinned() {
         if let selected = selectedNote, selected.isPinned { return }
         resetPullState(animated: false)
+        cancelPinnedHideTask()
         clearTuckAnimationState()
         withAnimation(.spring(response: 0.25, dampingFraction: 0.88)) {
             isPinnedTucked = false
@@ -412,6 +416,38 @@ final class DopamineStore {
             isDrawerOpen = false
         }
         scheduleTuckAnimationEnd(after: PanelMotion.tuck.duration)
+        schedulePinnedHide()
+    }
+
+    func reschedulePinnedHideIfNeeded() {
+        guard isPinnedTucked else { return }
+        schedulePinnedHide()
+    }
+
+    private func schedulePinnedHide() {
+        cancelPinnedHideTask()
+        guard isPinnedTucked else { return }
+        let milliseconds = max(0, Int((settings.pinnedAutoHideDelay * 1000).rounded()))
+        pinnedHideTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(milliseconds))
+            guard !Task.isCancelled else { return }
+            guard let self, self.isPinnedTucked, self.tuckedPinnedNote != nil else { return }
+            self.pinnedHideTask = nil
+            self.hideTuckedPinnedNote()
+        }
+    }
+
+    private func cancelPinnedHideTask() {
+        pinnedHideTask?.cancel()
+        pinnedHideTask = nil
+    }
+
+    private func hideTuckedPinnedNote() {
+        guard isPinnedTucked else { return }
+        clearTuckAnimationState()
+        withAnimation(PanelMotion.tuck.animation) {
+            isPinnedTucked = false
+        }
     }
 
     private func scheduleTuckAnimationEnd(after duration: TimeInterval) {
@@ -434,6 +470,7 @@ final class DopamineStore {
 
     func closeDrawer() {
         resetPullState(animated: false)
+        cancelPinnedHideTask()
         clearTuckAnimationState()
         withAnimation(.spring(response: 0.25, dampingFraction: 0.88)) {
             isPinnedTucked = false
@@ -447,6 +484,7 @@ final class DopamineStore {
         copy.updatedAt = Date()
         notes[idx] = copy
         if copy.id == activeNoteID, !copy.isPinned, isPinnedTucked {
+            cancelPinnedHideTask()
             isPinnedTucked = false
             clearTuckAnimationState()
         }
@@ -542,6 +580,7 @@ final class DopamineStore {
         notes[idx].isArchived = true
         notes[idx].isPinned = false
         if activeNoteID == id {
+            cancelPinnedHideTask()
             isPinnedTucked = false
             isDrawerOpen = false
             clearTuckAnimationState()
@@ -568,6 +607,7 @@ final class DopamineStore {
         debounceTasks[id] = nil
         notes.removeAll { $0.id == id }
         if activeNoteID == id {
+            cancelPinnedHideTask()
             activeNoteID = nil
             isPinnedTucked = false
             isDrawerOpen = false

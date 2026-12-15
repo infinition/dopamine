@@ -19,6 +19,7 @@ final class ModelAndEditorTests: XCTestCase {
         XCTAssertEqual(legacy.edge, .right)
         XCTAssertFalse(legacy.launchAtLogin)
         XCTAssertFalse(legacy.appleGlassStyle)
+        XCTAssertEqual(legacy.pinnedAutoHideDelay, 60, accuracy: 0.001)
 
         let glass = try JSONDecoder().decode(AppSettings.self, from: Data("{\"appleGlassStyle\":true}".utf8))
         XCTAssertTrue(glass.appleGlassStyle)
@@ -39,6 +40,13 @@ final class ModelAndEditorTests: XCTestCase {
         XCTAssertEqual(hideHigh.edgeHideDelay, 5, accuracy: 0.001)
         let hideLow = try JSONDecoder().decode(AppSettings.self, from: Data("{\"edgeHideDelay\":-2}".utf8))
         XCTAssertEqual(hideLow.edgeHideDelay, 0, accuracy: 0.001)
+
+        let pinnedDelay = try JSONDecoder().decode(AppSettings.self, from: Data("{\"pinnedAutoHideDelay\":120}".utf8))
+        XCTAssertEqual(pinnedDelay.pinnedAutoHideDelay, 120, accuracy: 0.001)
+        let pinnedHigh = try JSONDecoder().decode(AppSettings.self, from: Data("{\"pinnedAutoHideDelay\":999}".utf8))
+        XCTAssertEqual(pinnedHigh.pinnedAutoHideDelay, 300, accuracy: 0.001)
+        let pinnedLow = try JSONDecoder().decode(AppSettings.self, from: Data("{\"pinnedAutoHideDelay\":1}".utf8))
+        XCTAssertEqual(pinnedLow.pinnedAutoHideDelay, 5, accuracy: 0.001)
     }
 
     func testEdgeCloseDelayMapping() {

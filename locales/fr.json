@@ -122,6 +122,8 @@
   "reminder.tomorrow_morning": "Demain 9 h",
   "reminder.linked_hint": "Ajoute une tâche à la note et crée un rappel Apple avec une alerte.",
   "settings.general.edge_hide_delay": "Délai de fermeture en sortant (%@ s)",
+  "settings.general.pinned_auto_hide_delay": "Masquer la note épinglée après (%@ s)",
+  "settings.general.pinned_auto_hide_delay_help": "Masque la poignée de la note épinglée après ce délai une fois rangée. Revenir au bord de l'écran réaffiche les languettes.",
   "note.tucked_help": "Note épinglée. Survolez pour ouvrir.",
   "settings.general.apple_glass": "Style Apple Glass",
   "settings.general.apple_glass_help": "Utilise Liquid Glass natif sur macOS 26 et ultérieur, avec un rendu givré sur les versions plus anciennes."

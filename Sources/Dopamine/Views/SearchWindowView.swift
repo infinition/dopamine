@@ -151,6 +151,15 @@ struct SearchWindowView: View {
             }
             .onChange(of: store.settings.edgeHideDelay) { _, _ in store.persist() }
 
+            Slider(value: $store.settings.pinnedAutoHideDelay, in: 5...300, step: 5) {
+                Text(tr("settings.general.pinned_auto_hide_delay", trDecimal(store.settings.pinnedAutoHideDelay, fractionDigits: 0)))
+            }
+            .help(tr("settings.general.pinned_auto_hide_delay_help"))
+            .onChange(of: store.settings.pinnedAutoHideDelay) { _, _ in
+                store.persist()
+                store.reschedulePinnedHideIfNeeded()
+            }
+
             Toggle(tr("settings.general.hover"), isOn: $store.settings.hoverToOpen)
                 .onChange(of: store.settings.hoverToOpen) { _, newValue in
                     store.persist()
