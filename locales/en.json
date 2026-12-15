@@ -134,5 +134,11 @@
   "vault.error.write_blocked": "Saving is paused until the local vault can be unlocked.",
   "vault.error.read": "Could not read the local vault file.",
   "vault.error.write": "Could not save changes to the local vault file.",
-  "vault.retry": "Retry"
+  "vault.retry": "Retry",
+  "dictation.listening": "Listening...",
+  "dictation.stop": "Stop",
+  "dictation.error.speech_denied": "Speech recognition permission denied. Enable Dopamine in System Settings.",
+  "dictation.error.mic_denied": "Microphone permission denied. Enable Dopamine in System Settings.",
+  "dictation.error.unavailable": "Speech recognizer is currently unavailable for this language.",
+  "dictation.error.audio_failed": "Could not start the microphone audio session."
 }

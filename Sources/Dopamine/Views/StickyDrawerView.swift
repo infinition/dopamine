@@ -342,6 +342,53 @@ struct StickyDrawerView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
+            // Bandeau erreur dictée vocale
+            if let dictationError = store.voice.lastError {
+                HStack(spacing: 8) {
+                    Image(systemName: "mic.slash.fill")
+                        .foregroundStyle(.orange)
+                    Text(dictationError.localizedMessage)
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(.white.opacity(0.9))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 4)
+                    Button {
+                        store.voice.clearError()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.6))
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(Color.orange.opacity(0.16))
+            }
+
+            // Bandeau dictée vocale en direct
+            if store.voice.isRecording {
+                HStack(spacing: 8) {
+                    Circle()
+                        .fill(Color.red)
+                        .frame(width: 7, height: 7)
+                    Text(store.voice.liveTranscript.isEmpty ? tr("dictation.listening") : store.voice.liveTranscript)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.white.opacity(store.voice.liveTranscript.isEmpty ? 0.65 : 0.95))
+                        .lineLimit(2)
+                        .truncationMode(.head)
+                    Spacer(minLength: 4)
+                    Button(tr("dictation.stop")) {
+                        store.voice.toggle(language: store.settings.language) { _ in }
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.mini)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(Color.red.opacity(0.14))
+            }
+
             Divider().overlay(Color.white.opacity(0.08))
 
             // Pied de note : Archive, Delete, Dictee locale
@@ -368,7 +415,7 @@ struct StickyDrawerView: View {
                 Spacer()
 
                 Button {
-                    store.voice.toggle { transcript in
+                    store.voice.toggle(language: store.settings.language) { transcript in
                         Task { @MainActor in
                             store.appendTranscript(transcript, to: current.id)
                         }

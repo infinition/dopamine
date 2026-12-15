@@ -380,7 +380,7 @@ final class EdgePanelController {
             return tuckedFrame()?.contains(location) ?? false
         }
         if store.isDrawerOpen {
-            if store.isTransientPopupOpen {
+            if store.isTransientPopupOpen || store.voice.isRecording {
                 return true
             }
             return (hoverFrame()?.contains(location) ?? false) || edgeTriggerContains(location)
@@ -461,9 +461,9 @@ final class EdgePanelController {
                 }
                 self.cancelFocusTuckWorkItem()
                 if self.store.isPinnedDrawerOpen {
-                    guard !self.store.isTransientPopupOpen else { return }
+                    guard !self.store.isTransientPopupOpen, !self.store.voice.isRecording else { return }
                     self.store.tuckPinnedDrawer()
-                } else {
+                } else if !self.store.voice.isRecording {
                     self.store.closeDrawerIfUnpinned()
                 }
             }
@@ -477,7 +477,7 @@ final class EdgePanelController {
     }
 
     private func panelDidResignKey() {
-        guard store.isPinnedDrawerOpen, !store.isTransientPopupOpen else { return }
+        guard store.isPinnedDrawerOpen, !store.isTransientPopupOpen, !store.voice.isRecording else { return }
         if NSApp.isActive, NSApp.keyWindow !== panel { return }
         scheduleFocusLossTuck()
     }
@@ -506,7 +506,8 @@ final class EdgePanelController {
                 self.focusTuckWorkItem = nil
                 guard self.store.isPinnedDrawerOpen,
                       !self.panel.isKeyWindow,
-                      !self.store.isTransientPopupOpen else { return }
+                      !self.store.isTransientPopupOpen,
+                      !self.store.voice.isRecording else { return }
                 if NSApp.isActive, NSApp.keyWindow !== self.panel { return }
                 self.cancelCloseWorkItem()
                 self.store.tuckPinnedDrawer()

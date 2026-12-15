@@ -360,7 +360,7 @@ final class DopamineStore {
 
     func triggerGlobalDictation() {
         if voice.isRecording {
-            voice.toggle { _ in }
+            voice.toggle(language: settings.language) { _ in }
             return
         }
         if !isDrawerOpen {
@@ -368,7 +368,7 @@ final class DopamineStore {
             if let target { openNote(target) } else { createNote() }
         }
         guard let targetID = activeNoteID else { return }
-        voice.toggle { [weak self] transcript in
+        voice.toggle(language: settings.language) { [weak self] transcript in
             Task { @MainActor in
                 self?.appendTranscript(transcript, to: targetID)
             }
@@ -376,11 +376,31 @@ final class DopamineStore {
     }
 
     func appendTranscript(_ transcript: String, to noteID: UUID) {
-        guard let idx = notes.firstIndex(where: { $0.id == noteID }) else { return }
+        let trimmed = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              let idx = notes.firstIndex(where: { $0.id == noteID }) else { return }
         var updated = notes[idx]
-        updated.body += (updated.body.isEmpty ? "" : "\n") + transcript
-        updated.rtfData = nil
+        let prefix = updated.body.isEmpty ? "" : "\n"
+        updated.body += prefix + trimmed
+        if let existingRTF = updated.rtfData {
+            updated.rtfData = Self.appendPlainText(trimmed, toRTF: existingRTF, fontSize: settings.fontSize)
+        }
         updateNote(updated)
+    }
+
+    static func appendPlainText(_ text: String, toRTF rtfData: Data?, fontSize: Double) -> Data? {
+        guard let rtfData,
+              let existing = NSAttributedString(rtf: rtfData, documentAttributes: nil) else {
+            return nil
+        }
+        let mutable = NSMutableAttributedString(attributedString: existing)
+        let prefix = mutable.length == 0 ? "" : "\n"
+        let attrs: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: fontSize),
+            .foregroundColor: NSColor.white.withAlphaComponent(0.90)
+        ]
+        mutable.append(NSAttributedString(string: prefix + text, attributes: attrs))
+        return mutable.rtf(from: NSRange(location: 0, length: mutable.length), documentAttributes: [:])
     }
 
     func createNote() {

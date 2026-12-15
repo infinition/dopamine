@@ -5,22 +5,51 @@ import AVFoundation
 
 @Observable
 final class VoiceDictationService {
+    enum DictationError: Equatable {
+        case speechPermissionDenied
+        case microphonePermissionDenied
+        case recognizerUnavailable
+        case audioSessionFailed
+
+        var localizedMessage: String {
+            switch self {
+            case .speechPermissionDenied: return tr("dictation.error.speech_denied")
+            case .microphonePermissionDenied: return tr("dictation.error.mic_denied")
+            case .recognizerUnavailable: return tr("dictation.error.unavailable")
+            case .audioSessionFailed: return tr("dictation.error.audio_failed")
+            }
+        }
+    }
+
     var isRecording: Bool = false
     var liveTranscript: String = ""
+    var lastError: DictationError? = nil
 
     private var audioEngine: AVAudioEngine?
     private var recognitionRequest: SFSpeechAudioBufferRecognitionRequest?
     private var recognitionTask: SFSpeechRecognitionTask?
     private var completion: ((String) -> Void)?
     private var isStarting: Bool = false
+    private var pendingLocale: Locale = .current
 
-    private let recognizer = SFSpeechRecognizer(locale: Locale.current)
-        ?? SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
+    static func recognitionLocale(for language: AppLanguage) -> Locale {
+        switch language {
+        case .french: return Locale(identifier: "fr-FR")
+        case .english: return Locale(identifier: "en-US")
+        case .system: return Locale.current
+        }
+    }
 
-    func toggle(onResult: @escaping (String) -> Void) {
+    func clearError() {
+        lastError = nil
+    }
+
+    func toggle(language: AppLanguage = .system, onResult: @escaping (String) -> Void) {
         if isRecording {
             finish(flush: true)
         } else if !isStarting {
+            lastError = nil
+            pendingLocale = Self.recognitionLocale(for: language)
             completion = onResult
             requestPermissionsAndStart()
         }
@@ -38,12 +67,12 @@ final class VoiceDictationService {
         isStarting = true
         Self.requestSpeechAccess { [weak self] speechGranted in
             guard speechGranted else {
-                DispatchQueue.main.async { self?.finishStartFailure() }
+                DispatchQueue.main.async { self?.finishStartFailure(.speechPermissionDenied) }
                 return
             }
             Self.requestMicrophoneAccess { [weak self] micGranted in
                 guard micGranted else {
-                    DispatchQueue.main.async { self?.finishStartFailure() }
+                    DispatchQueue.main.async { self?.finishStartFailure(.microphonePermissionDenied) }
                     return
                 }
                 DispatchQueue.main.async { self?.beginAudioSession() }
@@ -51,17 +80,21 @@ final class VoiceDictationService {
         }
     }
 
-    private func finishStartFailure() {
+    private func finishStartFailure(_ error: DictationError) {
         completion = nil
         stopEngine()
         isRecording = false
         isStarting = false
+        lastError = error
     }
 
     private func beginAudioSession() {
         stopEngine()
+        let recognizer = SFSpeechRecognizer(locale: pendingLocale)
+            ?? SFSpeechRecognizer(locale: Locale.current)
+            ?? SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
         guard let recognizer, recognizer.isAvailable else {
-            finishStartFailure()
+            finishStartFailure(.recognizerUnavailable)
             return
         }
 
@@ -78,7 +111,7 @@ final class VoiceDictationService {
         let inputNode = engine.inputNode
         let format = inputNode.outputFormat(forBus: 0)
         guard format.sampleRate > 0, format.channelCount > 0 else {
-            finishStartFailure()
+            finishStartFailure(.audioSessionFailed)
             return
         }
 
@@ -91,7 +124,7 @@ final class VoiceDictationService {
         do {
             try engine.start()
         } catch {
-            finishStartFailure()
+            finishStartFailure(.audioSessionFailed)
             return
         }
 

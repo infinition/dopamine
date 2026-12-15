@@ -134,5 +134,11 @@
   "vault.error.write_blocked": "L'enregistrement est suspendu tant que le coffre local reste verrouillé.",
   "vault.error.read": "Impossible de lire le fichier du coffre local.",
   "vault.error.write": "Impossible d'enregistrer les modifications dans le coffre local.",
-  "vault.retry": "Réessayer"
+  "vault.retry": "Réessayer",
+  "dictation.listening": "Écoute en cours...",
+  "dictation.stop": "Arrêter",
+  "dictation.error.speech_denied": "Autorisation de reconnaissance vocale refusée. Activez Dopamine dans Réglages Système.",
+  "dictation.error.mic_denied": "Autorisation du microphone refusée. Activez Dopamine dans Réglages Système.",
+  "dictation.error.unavailable": "La reconnaissance vocale est indisponible pour cette langue.",
+  "dictation.error.audio_failed": "Impossible de démarrer la capture audio du microphone."
 }
