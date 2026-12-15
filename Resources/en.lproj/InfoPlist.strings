@@ -1,5 +1,5 @@
 "CFBundleDisplayName" = "Dopamine";
-"NSRemindersFullAccessUsageDescription" = "Dopamine syncs your tasks and due dates with your Apple Reminders list.";
-"NSAppleEventsUsageDescription" = "Dopamine syncs your notes with the Dopamine folder in Apple Notes.";
+"NSRemindersFullAccessUsageDescription" = "Dopamine syncs your tasks and creates quick reminders with due dates and alerts in Apple Reminders.";
+"NSAppleEventsUsageDescription" = "Dopamine syncs your notes with Apple Notes, creates new notes in the iCloud Notes folder, and can import an existing note when you choose it.";
 "NSSpeechRecognitionUsageDescription" = "Dopamine transcribes your voice locally into your notes.";
 "NSMicrophoneUsageDescription" = "Dopamine uses the microphone only during local dictation.";

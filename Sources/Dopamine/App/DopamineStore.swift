@@ -35,6 +35,8 @@ final class DopamineStore {
     private let persistDebounce: Duration = .milliseconds(500)
     private(set) var vaultLoadError: VaultError?
     private(set) var lastPersistError: VaultError?
+    private var inFlightNotePushes: Set<UUID> = []
+    private let observerBag = NotificationObserverBag()
     private var notesSyncTask: Task<Void, Never>?
     private var nextDueTimer: Timer?
     private var isSystemAsleep: Bool = false
@@ -72,6 +74,31 @@ final class DopamineStore {
     var anyNoteDue: Bool {
         _ = dueEvaluationTick
         return activeNotes.contains { $0.hasDueReminder }
+    }
+
+    var vaultErrorMessage: String? {
+        if let loadError = vaultLoadError {
+            return Self.errorDescription(for: loadError, isLoad: true)
+        }
+        if let persistError = lastPersistError {
+            return Self.errorDescription(for: persistError, isLoad: false)
+        }
+        return nil
+    }
+
+    private static func errorDescription(for error: VaultError, isLoad: Bool) -> String {
+        switch error {
+        case .keyUnavailable:
+            return tr(isLoad ? "vault.error.key_load" : "vault.error.key_save")
+        case .decryptionFailed, .invalidCiphertext:
+            return tr("vault.error.decrypt")
+        case .decodingFailed:
+            return tr("vault.error.decode")
+        case .writeBlocked:
+            return tr("vault.error.write_blocked")
+        case .readFailed, .writeFailed, .encodingFailed:
+            return tr(isLoad ? "vault.error.read" : "vault.error.write")
+        }
     }
 
     init() {
@@ -112,6 +139,29 @@ final class DopamineStore {
         scheduleNextDueTimer()
         restartNotesSyncLoopIfNeeded()
         refreshLaunchAtLoginStatus()
+    }
+
+    @discardableResult
+    func retryVaultLoad() -> Bool {
+        guard vaultLoadError != nil else { return true }
+        do {
+            let loaded = try vault.load()
+            vaultLoadError = nil
+            lastPersistError = nil
+            if let loaded {
+                self.notes = loaded.notes
+                self.settings = loaded.settings
+            }
+            L10n.shared.setLanguage(settings.language)
+            scheduleNextDueTimer()
+            configureRemindersObserver()
+            restartNotesSyncLoopIfNeeded()
+            NotificationCenter.default.post(name: .dopamineLanguageDidChange, object: nil)
+            return true
+        } catch {
+            vaultLoadError = error as? VaultError ?? .readFailed
+            return false
+        }
     }
 
     func persist() {
@@ -350,6 +400,14 @@ final class DopamineStore {
     }
 
     func importAppleNote(_ summary: AppleNoteSummary) async -> Bool {
+        if let existingIdx = notes.firstIndex(where: { $0.appleNoteID == summary.id }) {
+            if notes[existingIdx].isArchived {
+                notes[existingIdx].isArchived = false
+                persist()
+            }
+            openNote(notes[existingIdx].id)
+            return true
+        }
         guard let plainText = await notesSync.fetchAnyNoteText(noteID: summary.id) else { return false }
         let split = AppleNotesSync.splitTitleAndBody(title: summary.title, plainText: plainText)
         let title = split.title.isEmpty ? tr("note.untitled") : split.title
@@ -365,6 +423,7 @@ final class DopamineStore {
     }
 
     func openNote(_ id: UUID) {
+        guard notes.contains(where: { $0.id == id }) else { return }
         let returningFromTuck = isPinnedTucked
         cancelPinnedHideTask()
         resetPullState(animated: false)
@@ -533,7 +592,8 @@ final class DopamineStore {
         guard let nIdx = notes.firstIndex(where: { $0.id == noteID }),
               let tIdx = notes[nIdx].tasks.firstIndex(where: { $0.id == task.id }) else { return }
         var updated = task
-        if settings.syncAppleReminders && remindersSync.hasAccess {
+        let shouldSyncExisting = updated.ekIdentifier != nil && remindersSync.hasAccess
+        if (settings.syncAppleReminders && remindersSync.hasAccess) || shouldSyncExisting {
             if let existing = updated.ekIdentifier {
                 updated.ekIdentifier = remindersSync.upsert(task: updated, noteTitle: notes[nIdx].title) ?? existing
             } else {
@@ -548,7 +608,7 @@ final class DopamineStore {
     func deleteTask(_ task: TaskItem, in noteID: UUID) {
         guard let idx = notes.firstIndex(where: { $0.id == noteID }) else { return }
         notes[idx].tasks.removeAll { $0.id == task.id }
-        if settings.syncAppleReminders, let ekID = task.ekIdentifier {
+        if let ekID = task.ekIdentifier, (settings.syncAppleReminders || remindersSync.hasAccess) {
             remindersSync.delete(identifiers: [ekID])
         }
         persist()
@@ -565,7 +625,7 @@ final class DopamineStore {
         guard let idx = notes.firstIndex(where: { $0.id == noteID }) else { return }
         let removed = notes[idx].tasks.filter { $0.isCompleted }
         notes[idx].tasks.removeAll { $0.isCompleted }
-        if settings.syncAppleReminders {
+        if settings.syncAppleReminders || remindersSync.hasAccess {
             let identifiers = removed.compactMap { $0.ekIdentifier }
             if !identifiers.isEmpty {
                 remindersSync.delete(identifiers: identifiers)
@@ -597,7 +657,8 @@ final class DopamineStore {
     }
 
     func deleteNote(_ id: UUID) {
-        if let note = notes.first(where: { $0.id == id }), settings.syncAppleReminders {
+        if let note = notes.first(where: { $0.id == id }),
+           (settings.syncAppleReminders || remindersSync.hasAccess) {
             let identifiers = note.tasks.compactMap { $0.ekIdentifier }
             if !identifiers.isEmpty {
                 remindersSync.delete(identifiers: identifiers)
@@ -729,7 +790,8 @@ final class DopamineStore {
     @MainActor
     private func pullRemindersFromEventKit() async {
         guard remindersSync.hasAccess else { return }
-        guard let states = await remindersSync.fetchRemoteStates() else { return }
+        let knownIDs = Set(notes.flatMap { $0.tasks }.compactMap { $0.ekIdentifier })
+        guard let states = await remindersSync.fetchRemoteStates(knownIdentifiers: knownIDs) else { return }
         let changed = Self.reconcileLinkedTasks(in: &notes, with: states)
         if changed {
             persist()
@@ -797,7 +859,7 @@ final class DopamineStore {
                 let interval: Double = notesRunning ? 25 : 300
                 try? await Task.sleep(for: .seconds(interval))
                 guard !Task.isCancelled, !self.isSystemAsleep, self.settings.syncAppleNotes else { continue }
-                for note in self.notes where note.appleNoteID != nil {
+                for note in self.activeNotes where note.appleNoteID != nil {
                     await self.pullSingleAppleNote(id: note.id)
                 }
             }
@@ -832,8 +894,12 @@ final class DopamineStore {
 
     @MainActor
     private func pushNoteToAppleNotes(id: UUID, force: Bool = false) async {
+        guard !inFlightNotePushes.contains(id) else { return }
         guard let idx = notes.firstIndex(where: { $0.id == id }),
               notes[idx].conflict == nil else { return }
+        inFlightNotePushes.insert(id)
+        defer { inFlightNotePushes.remove(id) }
+
         let note = notes[idx]
         let localBodyHash = Self.hash(note.body)
         let localTitleHash = Self.hash(note.title)
@@ -847,15 +913,25 @@ final class DopamineStore {
                 return
             case .failed:
                 return
-            case .found(let remoteText):
+            case .found(let remoteTitle, let remoteText):
                 if !force {
                     let remoteBodyHash = Self.hash(remoteText)
+                    let remoteTitleHash = Self.hash(remoteTitle)
+                    let titleChangedRemotely = !remoteTitle.isEmpty && remoteTitleHash != baseTitleHash && localTitleHash == baseTitleHash
                     if remoteBodyHash == localBodyHash {
                         if localTitleHash == baseTitleHash {
-                            if baseBodyHash != remoteBodyHash,
-                               let currentIdx = notes.firstIndex(where: { $0.id == id }) {
-                                notes[currentIdx].lastSyncedBodyHash = remoteBodyHash
-                                persist()
+                            if let currentIdx = notes.firstIndex(where: { $0.id == id }) {
+                                var didUpdate = false
+                                if titleChangedRemotely {
+                                    notes[currentIdx].title = remoteTitle
+                                    notes[currentIdx].lastSyncedTitleHash = remoteTitleHash
+                                    didUpdate = true
+                                }
+                                if baseBodyHash != remoteBodyHash {
+                                    notes[currentIdx].lastSyncedBodyHash = remoteBodyHash
+                                    didUpdate = true
+                                }
+                                if didUpdate { persist() }
                             }
                             return
                         }
@@ -864,6 +940,10 @@ final class DopamineStore {
                             notes[currentIdx].body = remoteText
                             notes[currentIdx].rtfData = nil
                             notes[currentIdx].lastSyncedBodyHash = remoteBodyHash
+                            if titleChangedRemotely {
+                                notes[currentIdx].title = remoteTitle
+                                notes[currentIdx].lastSyncedTitleHash = remoteTitleHash
+                            }
                             persist()
                         }
                         return
@@ -913,23 +993,40 @@ final class DopamineStore {
             return
         case .failed:
             return
-        case .found(let remoteText):
+        case .found(let remoteTitle, let remoteText):
             guard let currentIdx = notes.firstIndex(where: { $0.id == id }),
                   notes[currentIdx].appleNoteID == appleID else { return }
             let remoteHash = Self.hash(remoteText)
             let localHash = Self.hash(notes[currentIdx].body)
             let baseHash = notes[currentIdx].lastSyncedBodyHash
 
-            if remoteHash == localHash { return }
+            let remoteTitleHash = Self.hash(remoteTitle)
+            let localTitleHash = Self.hash(notes[currentIdx].title)
+            let baseTitleHash = notes[currentIdx].lastSyncedTitleHash
+            var didMutate = false
+
+            if !remoteTitle.isEmpty && remoteTitleHash != localTitleHash && (baseTitleHash == nil || baseTitleHash == localTitleHash) {
+                notes[currentIdx].title = remoteTitle
+                notes[currentIdx].lastSyncedTitleHash = remoteTitleHash
+                didMutate = true
+            }
+
+            if remoteHash == localHash {
+                if didMutate { persist() }
+                return
+            }
             if baseHash == nil || baseHash == localHash {
                 notes[currentIdx].body = remoteText
                 notes[currentIdx].rtfData = nil
                 notes[currentIdx].lastSyncedBodyHash = remoteHash
-                persist()
+                didMutate = true
             } else if baseHash == remoteHash {
                 scheduleNotesPush(for: id)
             } else {
                 notes[currentIdx].conflict = SyncConflict(remoteBody: remoteText)
+                didMutate = true
+            }
+            if didMutate {
                 persist()
             }
         }
@@ -939,17 +1036,19 @@ final class DopamineStore {
 
     private func observePowerState() {
         let ws = NSWorkspace.shared.notificationCenter
-        ws.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
+        let sleepToken = ws.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.isSystemAsleep = true
             }
         }
-        ws.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+        let wakeToken = ws.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.isSystemAsleep = false
                 self?.dueEvaluationTick += 1
                 self?.scheduleNextDueTimer()
             }
         }
+        observerBag.add(sleepToken, to: ws)
+        observerBag.add(wakeToken, to: ws)
     }
 }

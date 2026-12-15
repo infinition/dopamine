@@ -126,5 +126,13 @@
   "settings.general.pinned_auto_hide_delay_help": "Hides the pinned note handle after this delay once it is tucked. Returning to the screen edge reveals the tabs again.",
   "note.tucked_help": "Pinned note. Hover to open.",
   "settings.general.apple_glass": "Apple Glass style",
-  "settings.general.apple_glass_help": "Uses native Liquid Glass on macOS 26 and later, with a frosted fallback on older versions."
+  "settings.general.apple_glass_help": "Uses native Liquid Glass on macOS 26 and later, with a frosted fallback on older versions.",
+  "vault.error.key_load": "Vault locked: could not read the Keychain key. Changes are not saved.",
+  "vault.error.key_save": "Could not access the Keychain key to save changes.",
+  "vault.error.decrypt": "Could not decrypt the local vault. Existing data is protected and writes are paused.",
+  "vault.error.decode": "Could not decode the local vault. Existing data is protected and writes are paused.",
+  "vault.error.write_blocked": "Saving is paused until the local vault can be unlocked.",
+  "vault.error.read": "Could not read the local vault file.",
+  "vault.error.write": "Could not save changes to the local vault file.",
+  "vault.retry": "Retry"
 }

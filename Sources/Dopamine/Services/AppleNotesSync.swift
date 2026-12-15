@@ -11,13 +11,15 @@ struct AppleNoteSummary: Identifiable, Equatable, Sendable {
 
 actor AppleNotesSync {
     enum NoteTextStatus: Sendable {
-        case found(String)
+        case found(title: String, body: String)
         case notFound
         case failed
     }
 
     static let rootFolderName = "Notes"
     static let rootAccountName = "iCloud"
+    static let fieldSeparator = "\u{1F}"
+    static let recordSeparator = "\u{1E}"
 
     static func isDeletedFolderName(_ name: String) -> Bool {
         let normalized = name
@@ -86,7 +88,17 @@ actor AppleNotesSync {
                     set targetFolder to folder "\(Self.rootFolderName)" of account "\(Self.rootAccountName)"
                 end try
                 if targetFolder is missing value then
-                    error "iCloud Notes root folder not found"
+                    try
+                        set targetFolder to default folder of default account
+                    end try
+                end if
+                if targetFolder is missing value then
+                    try
+                        set targetFolder to first folder of first account
+                    end try
+                end if
+                if targetFolder is missing value then
+                    error "Notes folder not found"
                 end if
 
                 set createdNote to make new note at targetFolder with properties {body:htmlBody}
@@ -97,13 +109,16 @@ actor AppleNotesSync {
         let htmlTitle = Self.escapeHTML(title)
         let htmlBody = Self.escapeHTML(body).replacingOccurrences(of: "\n", with: "<br>")
 
-        let output = runOSAScript(script, args: [htmlTitle, htmlBody, existingID ?? ""])
-        return output?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let output = await runOSAScript(script, args: [htmlTitle, htmlBody, existingID ?? ""])
+        guard let trimmed = output?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else {
+            return nil
+        }
+        return trimmed
     }
 
     func fetchPlainText(noteID: String) async -> String? {
-        if case .found(let text) = await fetchPlainTextStatus(noteID: noteID) {
-            return text
+        if case .found(_, let body) = await fetchPlainTextStatus(noteID: noteID) {
+            return body
         }
         return nil
     }
@@ -127,7 +142,7 @@ actor AppleNotesSync {
             end tell
         end run
         """
-        guard let raw = runOSAScript(script, args: [noteID]) else { return .failed }
+        guard let raw = await runOSAScript(script, args: [noteID]) else { return .failed }
         if raw.trimmingCharacters(in: .whitespacesAndNewlines) == "MISSING" {
             return .notFound
         }
@@ -135,9 +150,8 @@ actor AppleNotesSync {
         if Self.isDeletedFolderName(envelope.folder) {
             return .notFound
         }
-        let lines = envelope.text.components(separatedBy: .newlines)
-        guard lines.count > 1 else { return .found("") }
-        return .found(lines.dropFirst().joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines))
+        let split = Self.splitTitleAndBody(title: "", plainText: envelope.text)
+        return .found(title: split.title, body: split.body.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
     static func parseNoteEnvelope(_ raw: String) -> (folder: String, text: String)? {
@@ -156,6 +170,8 @@ actor AppleNotesSync {
         let script = """
         on run argv
             set limitCount to (item 1 of argv) as integer
+            set fieldSep to character id 31
+            set recordSep to character id 30
             tell application "Notes"
                 set total to count of notes
                 if total > limitCount then set total to limitCount
@@ -171,19 +187,26 @@ actor AppleNotesSync {
                     end try
                     if noteTitle is missing value then set noteTitle to ""
                     if noteFolder is missing value then set noteFolder to ""
-                    set output to output & noteID & tab & noteTitle & tab & noteFolder & linefeed
+                    set output to output & noteID & fieldSep & noteTitle & fieldSep & noteFolder & recordSep
                 end repeat
                 return output
             end tell
         end run
         """
-        guard let raw = runOSAScript(script, args: [String(limit)]) else { return nil }
+        guard let raw = await runOSAScript(script, args: [String(limit)]) else { return nil }
+        return Self.parseNoteList(raw)
+    }
+
+    static func parseNoteList(_ raw: String) -> [AppleNoteSummary] {
         var result: [AppleNoteSummary] = []
-        for line in raw.components(separatedBy: .newlines) where !line.isEmpty {
-            let parts = line.components(separatedBy: "\t")
-            guard let id = parts.first, !id.isEmpty else { continue }
-            let title = parts.count > 1 ? parts[1] : ""
-            let folder = parts.count > 2 ? parts[2] : ""
+        let records = raw.components(separatedBy: recordSeparator)
+        for record in records where !record.isEmpty {
+            let trimmedRecord = record.trimmingCharacters(in: .newlines)
+            guard !trimmedRecord.isEmpty else { continue }
+            let parts = trimmedRecord.components(separatedBy: fieldSeparator)
+            guard let id = parts.first?.trimmingCharacters(in: .whitespacesAndNewlines), !id.isEmpty else { continue }
+            let title = parts.count > 1 ? parts[1].replacingOccurrences(of: "\n", with: " ") : ""
+            let folder = parts.count > 2 ? parts[2].trimmingCharacters(in: .whitespacesAndNewlines) : ""
             guard !Self.isDeletedFolderName(folder) else { continue }
             result.append(AppleNoteSummary(id: id, title: title, folder: folder))
         }
@@ -209,29 +232,38 @@ actor AppleNotesSync {
             end tell
         end run
         """
-        guard let raw = runOSAScript(script, args: [noteID]),
+        guard let raw = await runOSAScript(script, args: [noteID]),
               let envelope = Self.parseNoteEnvelope(raw),
               !Self.isDeletedFolderName(envelope.folder) else { return nil }
         return envelope.text
     }
 
-    private func runOSAScript(_ source: String, args: [String]) -> String? {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-        process.arguments = ["-e", source, "--"] + args
+    /// Executes osascript asynchronously without blocking Swift's cooperative pool
+    /// and drains stdout before waiting for process exit to avoid pipe buffer deadlocks.
+    private func runOSAScript(_ source: String, args: [String]) async -> String? {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .utility).async {
+                let process = Process()
+                process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+                process.arguments = ["-e", source, "--"] + args
 
-        let outPipe = Pipe()
-        process.standardOutput = outPipe
-        process.standardError = Pipe()
+                let outPipe = Pipe()
+                process.standardOutput = outPipe
+                process.standardError = FileHandle.nullDevice
 
-        do {
-            try process.run()
-            process.waitUntilExit()
-            guard process.terminationStatus == 0 else { return nil }
-            let data = outPipe.fileHandleForReading.readDataToEndOfFile()
-            return String(data: data, encoding: .utf8)
-        } catch {
-            return nil
+                do {
+                    try process.run()
+                    let data = outPipe.fileHandleForReading.readDataToEndOfFile()
+                    process.waitUntilExit()
+                    guard process.terminationStatus == 0 else {
+                        continuation.resume(returning: nil)
+                        return
+                    }
+                    continuation.resume(returning: String(data: data, encoding: .utf8))
+                } catch {
+                    continuation.resume(returning: nil)
+                }
+            }
         }
     }
 }

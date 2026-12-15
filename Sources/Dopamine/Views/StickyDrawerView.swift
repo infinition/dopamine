@@ -136,6 +136,29 @@ struct StickyDrawerView: View {
 
             Divider().overlay(Color.white.opacity(0.08))
 
+            // Bandeau erreur coffre
+            if let vaultError = store.vaultErrorMessage {
+                HStack(spacing: 8) {
+                    Image(systemName: "lock.trianglebadge.exclamationmark.fill")
+                        .foregroundStyle(.red)
+                    Text(vaultError)
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(.white.opacity(0.9))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 4)
+                    if store.vaultLoadError != nil {
+                        Button(tr("vault.retry")) {
+                            store.retryVaultLoad()
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.mini)
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(Color.red.opacity(0.18))
+            }
+
             // Bandeau conflit Apple Notes
             if let conflict = current.conflict {
                 VStack(alignment: .leading, spacing: 4) {

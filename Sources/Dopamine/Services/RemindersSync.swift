@@ -112,11 +112,15 @@ final class RemindersSync {
         }
     }
 
-    func fetchRemoteStates() async -> [String: RemoteState]? {
+    deinit {
+        stopObservingChanges()
+    }
+
+    func fetchRemoteStates(knownIdentifiers: Set<String> = []) async -> [String: RemoteState]? {
         guard hasAccess, let calendar = getOrCreateCalendar() else { return nil }
         let predicate = store.predicateForReminders(in: [calendar])
         return await withCheckedContinuation { continuation in
-            store.fetchReminders(matching: predicate) { reminders in
+            store.fetchReminders(matching: predicate) { [weak self] reminders in
                 guard let reminders else {
                     continuation.resume(returning: nil)
                     return
@@ -130,6 +134,19 @@ final class RemindersSync {
                         due: due,
                         priority: TaskPriority(eventKitPriority: r.priority)
                     )
+                }
+                if let self {
+                    for identifier in knownIdentifiers where map[identifier] == nil {
+                        if let moved = self.store.calendarItem(withIdentifier: identifier) as? EKReminder {
+                            let due = moved.dueDateComponents.flatMap { Calendar.current.date(from: $0) }
+                            map[identifier] = RemoteState(
+                                title: moved.title ?? "",
+                                completed: moved.isCompleted,
+                                due: due,
+                                priority: TaskPriority(eventKitPriority: moved.priority)
+                            )
+                        }
+                    }
                 }
                 continuation.resume(returning: map)
             }

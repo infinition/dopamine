@@ -48,15 +48,40 @@ struct SearchWindowView: View {
             .listStyle(.sidebar)
             .frame(minWidth: 180)
         } detail: {
-            switch section {
-            case .search, .archived:
-                searchDetailView
-            case .general:
-                generalSettingsView
-            case .sync:
-                syncSettingsView
-            case .shortcuts:
-                shortcutsView
+            VStack(spacing: 0) {
+                if let vaultError = store.vaultErrorMessage {
+                    HStack(spacing: 10) {
+                        Image(systemName: "lock.trianglebadge.exclamationmark.fill")
+                            .foregroundStyle(.red)
+                        Text(vaultError)
+                            .font(.system(size: 12))
+                        Spacer()
+                        if store.vaultLoadError != nil {
+                            Button(tr("vault.retry")) {
+                                store.retryVaultLoad()
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(Color.red.opacity(0.18))
+                    Divider()
+                }
+                Group {
+                    switch section {
+                    case .search, .archived:
+                        searchDetailView
+                    case .general:
+                        generalSettingsView
+                    case .sync:
+                        syncSettingsView
+                    case .shortcuts:
+                        shortcutsView
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .frame(minWidth: 760, minHeight: 480)
