@@ -34,7 +34,7 @@ final class EdgePanelController {
 
     private let hiddenThickness: CGFloat = 1
     private let edgeTriggerThickness: CGFloat = 4
-    private let hoverRailWidth: CGFloat = 204
+    private let hoverRailWidth: CGFloat = 232
     private let tuckPanelWidth: CGFloat = 50
     private let tuckPanelHeight: CGFloat = 150
     private let undoToastWidth: CGFloat = 280
@@ -236,7 +236,7 @@ final class EdgePanelController {
             return NSSize(width: drawerSize.openPanelWidth, height: drawerSize.openPanelHeight)
         }
         let rows = count * 34 + max(count - 1, 0) * 6
-        let height = max(96, rows + 6 + 34 + 16 + (showingUndoToast ? 56 : 0))
+        let height = max(108, rows + 6 + 34 + 32 + (showingUndoToast ? 56 : 0))
         return NSSize(width: max(hoverRailWidth, showingUndoToast ? undoToastWidth : hoverRailWidth), height: height)
     }
 

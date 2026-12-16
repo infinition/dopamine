@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 
 struct EdgeTabShape: Shape {
     let edge: ScreenEdge
@@ -276,27 +277,45 @@ struct EdgeTabsRail: View {
         }
     }
 
+    private var needsScroll: Bool {
+        let requiredHeight = CGFloat(store.activeNotes.count) * 40 + 76
+        if store.isDrawerOpen {
+            return requiredHeight > store.settings.drawerSize.openPanelHeight
+        }
+        let maxScreenHeight = (NSScreen.main?.visibleFrame.height ?? 900) - 40
+        return requiredHeight > maxScreenHeight
+    }
+
     private var verticalRail: some View {
         VStack(alignment: edge == .right ? .trailing : .leading, spacing: 6) {
-            ScrollView(.vertical, showsIndicators: false) {
-                VStack(alignment: edge == .right ? .trailing : .leading, spacing: 6) {
-                    ForEach(store.activeNotes) { note in
-                        noteTab(note)
-                            .draggable(note.id.uuidString)
-                            .dropDestination(for: String.self) { items, _ in
-                                guard let dropped = items.first,
-                                      let draggedID = UUID(uuidString: dropped) else { return false }
-                                store.reorderActiveNote(draggedID: draggedID, to: note.id)
-                                return true
-                            }
-                    }
+            if needsScroll {
+                ScrollView(.vertical, showsIndicators: false) {
+                    tabsStack
+                        .padding(.vertical, 8)
+                        .padding(edge == .right ? .leading : .trailing, 14)
                 }
-                .padding(.vertical, 2)
+                .scrollBounceBehavior(.basedOnSize)
+            } else {
+                tabsStack
             }
-            .scrollBounceBehavior(.basedOnSize)
             if store.isRailHovered || store.isDrawerOpen {
                 newNoteTab
                     .transition(.opacity)
+            }
+        }
+    }
+
+    private var tabsStack: some View {
+        VStack(alignment: edge == .right ? .trailing : .leading, spacing: 6) {
+            ForEach(store.activeNotes) { note in
+                noteTab(note)
+                    .draggable(note.id.uuidString)
+                    .dropDestination(for: String.self) { items, _ in
+                        guard let dropped = items.first,
+                              let draggedID = UUID(uuidString: dropped) else { return false }
+                        store.reorderActiveNote(draggedID: draggedID, to: note.id)
+                        return true
+                    }
             }
         }
     }
@@ -384,7 +403,7 @@ struct EdgeTabsRail: View {
         .buttonStyle(.plain)
         .overlay(alignment: floatingAlignment) {
             Group {
-                if store.isDrawerOpen && isHovered && !store.isTuckAnimating {
+                if store.isDrawerOpen && isHovered && !store.isTuckAnimating && !needsScroll {
                     let title = note.title.isEmpty ? tr("note.untitled") : note.title
                     floatingLabel(
                         title: title,
@@ -411,7 +430,13 @@ struct EdgeTabsRail: View {
                 store.tabHoverEnded(note.id)
             }
         }
-        .help((store.isTuckAnimating || store.isDrawerOpen) ? "" : tr("rail.pull_help"))
+        .help(
+            store.isTuckAnimating
+                ? ""
+                : (store.isDrawerOpen
+                    ? (needsScroll ? (note.title.isEmpty ? tr("note.untitled") : note.title) : "")
+                    : tr("rail.pull_help"))
+        )
     }
 
     @ViewBuilder private func tabContent(note: StickyNote, showsLabel: Bool, isTargeted: Bool, isDue: Bool) -> some View {
