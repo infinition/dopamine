@@ -185,5 +185,7 @@
   "export.restore_done.other": "Imported %d notes from backup.",
   "export.error.wrong_passphrase": "Wrong passphrase: could not decrypt this backup.",
   "export.error.invalid_backup": "Invalid or corrupted backup file.",
-  "export.error.generic": "Export or restore failed."
+  "export.error.generic": "Export or restore failed.",
+  "picker.load_hint": "Apple Notes is closed. Click below to browse and pin an existing Apple Note.",
+  "picker.load_button": "Load Apple Notes"
 }

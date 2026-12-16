@@ -14,6 +14,7 @@ struct NewNotePickerView: View {
     @State private var previewLoading = false
     @State private var importingID: String?
     @State private var importFailed = false
+    @State private var hasLoadedOnce = false
 
     private var filteredNotes: [AppleNoteSummary] {
         guard !query.isEmpty else { return notes }
@@ -38,7 +39,12 @@ struct NewNotePickerView: View {
         }
         .frame(minWidth: 640, minHeight: 520)
         .preferredColorScheme(.dark)
-        .task { await reload() }
+        .task {
+            let notesRunning = await store.isAppleNotesRunning()
+            if store.settings.syncAppleNotes || notesRunning {
+                await reload()
+            }
+        }
         .task(id: selectedID) { await loadPreview() }
     }
 
@@ -112,6 +118,23 @@ struct NewNotePickerView: View {
             if isLoading {
                 ProgressView(tr("picker.loading"))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if !hasLoadedOnce {
+                VStack(spacing: 10) {
+                    Image(systemName: "note.text")
+                        .font(.system(size: 22))
+                        .foregroundStyle(.secondary)
+                    Text(tr("picker.load_hint"))
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: 360)
+                    Button(tr("picker.load_button")) {
+                        Task { await reload() }
+                    }
+                    .buttonStyle(.bordered)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(20)
             } else if loadFailed {
                 VStack(spacing: 10) {
                     Image(systemName: "exclamationmark.triangle")
@@ -230,6 +253,7 @@ struct NewNotePickerView: View {
     }
 
     private func reload() async {
+        hasLoadedOnce = true
         isLoading = true
         loadFailed = false
         let loaded = await store.listAppleNotesForPicker()

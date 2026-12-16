@@ -185,5 +185,7 @@
   "export.restore_done.other": "%d notes importées depuis la sauvegarde.",
   "export.error.wrong_passphrase": "Phrase secrète incorrecte : impossible de déchiffrer la sauvegarde.",
   "export.error.invalid_backup": "Fichier de sauvegarde invalide ou corrompu.",
-  "export.error.generic": "Échec de l'export ou de la restauration."
+  "export.error.generic": "Échec de l'export ou de la restauration.",
+  "picker.load_hint": "Apple Notes est fermé. Cliquez ci-dessous pour parcourir et épingler une note existante.",
+  "picker.load_button": "Charger les notes Apple Notes"
 }

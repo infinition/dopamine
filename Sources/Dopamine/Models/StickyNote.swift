@@ -136,6 +136,12 @@ struct SyncConflict: Codable, Equatable {
     var detectedAt: Date = Date()
 }
 
+struct NoteViewportState: Codable, Equatable, Sendable {
+    var scrollY: Double = 0
+    var selectionLocation: Int = 0
+    var selectionLength: Int = 0
+}
+
 struct StickyNote: Identifiable, Codable, Equatable {
     var id: UUID = UUID()
     var title: String
@@ -146,10 +152,13 @@ struct StickyNote: Identifiable, Codable, Equatable {
     var isPinned: Bool = false
     var isArchived: Bool = false
     var updatedAt: Date = Date()
+    var savedViewport: NoteViewportState? = nil
 
     // Metadata Apple Notes
     var appleNoteID: String? = nil
     var lastSyncedBodyHash: String? = nil
+    var lastSyncedRemoteBodyHash: String? = nil
+    var lastSyncedRemoteStamp: String? = nil
     var lastSyncedTitleHash: String? = nil
     var conflict: SyncConflict? = nil
 

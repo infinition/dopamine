@@ -10,16 +10,55 @@ struct AppleNoteSummary: Identifiable, Equatable, Sendable {
 }
 
 actor AppleNotesSync {
-    enum NoteTextStatus: Sendable {
-        case found(title: String, body: String)
+    enum NoteTextStatus: Sendable, Equatable {
+        case found(title: String, body: String, modificationStamp: String)
         case notFound
         case failed
+    }
+
+    struct PushResult: Sendable, Equatable {
+        let id: String
+        let modificationStamp: String
+        let canonicalTitle: String
+        let canonicalBody: String
     }
 
     static let rootFolderName = "Notes"
     static let rootAccountName = "iCloud"
     static let fieldSeparator = "\u{1F}"
     static let recordSeparator = "\u{1E}"
+
+    /// Normalizes plain text before hashing so HTML conversion differences in Apple Notes
+    /// (tabs vs spaces in lists, non-breaking spaces, CRLF, trailing line spaces) never trigger false conflicts.
+    static func normalizedForSync(_ text: String) -> String {
+        let unifiedNewlines = text
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+            .replacingOccurrences(of: "\u{00A0}", with: " ")
+
+        let normalizedLines = unifiedNewlines
+            .components(separatedBy: "\n")
+            .map { line -> String in
+                var collapsed = ""
+                var previousWasSpace = false
+                for scalar in line.unicodeScalars {
+                    if scalar == " " || scalar == "\t" {
+                        if !previousWasSpace {
+                            collapsed.append(" ")
+                            previousWasSpace = true
+                        }
+                    } else {
+                        collapsed.unicodeScalars.append(scalar)
+                        previousWasSpace = false
+                    }
+                }
+                return collapsed.trimmingCharacters(in: .whitespaces)
+            }
+
+        return normalizedLines
+            .joined(separator: "\n")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 
     static func isDeletedFolderName(_ name: String) -> Bool {
         let normalized = name
@@ -42,7 +81,7 @@ actor AppleNotesSync {
         let lines = trimmedText.components(separatedBy: "\n")
         if !cleanTitle.isEmpty {
             guard let first = lines.first else { return (cleanTitle, "") }
-            if first.trimmingCharacters(in: .whitespaces) == cleanTitle {
+            if normalizedForSync(first) == normalizedForSync(cleanTitle) {
                 let body = lines.dropFirst().joined(separator: "\n")
                 return (cleanTitle, body.trimmingCharacters(in: .newlines))
             }
@@ -64,23 +103,53 @@ actor AppleNotesSync {
 
     func isNotesAppRunning() -> Bool {
         NSWorkspace.shared.runningApplications.contains {
-            $0.bundleIdentifier == "com.apple.Notes"
+            $0.bundleIdentifier == "com.apple.Notes" && !$0.isTerminated
         }
     }
 
+    /// Launches Notes.app hidden and unactivated when it is not running yet, preventing a visible
+    /// Notes window from popping up behind the user's workspace when AppleScript talks to it.
+    private func ensureNotesLaunchedHiddenIfNeeded() async {
+        if isNotesAppRunning() { return }
+        guard let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Notes") else {
+            return
+        }
+        let config = NSWorkspace.OpenConfiguration()
+        config.activates = false
+        config.hides = true
+        config.addsToRecentItems = false
+        _ = try? await NSWorkspace.shared.openApplication(at: appURL, configuration: config)
+        try? await Task.sleep(for: .milliseconds(350))
+    }
+
     func pushNote(title: String, body: String, existingID: String?) async -> String? {
+        await pushNoteResult(title: title, body: body, existingID: existingID)?.id
+    }
+
+    func pushNoteResult(title: String, body: String, existingID: String?) async -> PushResult? {
+        await ensureNotesLaunchedHiddenIfNeeded()
         let script = """
+        on stampForNote(n)
+            try
+                set d to modification date of n
+                return ((year of d) as string) & "-" & ((month of d as integer) as string) & "-" & ((day of d) as string) & "-" & ((time of d) as string)
+            on error
+                return ""
+            end try
+        end stampForNote
+
         on run argv
             set noteTitle to item 1 of argv
             set noteBody to item 2 of argv
             set targetID to item 3 of argv
+            set fieldSep to character id 31
             set htmlBody to "<h1>" & noteTitle & "</h1><br>" & noteBody
 
             tell application "Notes"
                 if targetID is not "" then
                     set existingNote to note id targetID
                     set body of existingNote to htmlBody
-                    return id of existingNote
+                    return (id of existingNote) & fieldSep & my stampForNote(existingNote) & fieldSep & (plaintext of existingNote)
                 end if
 
                 set targetFolder to missing value
@@ -102,31 +171,65 @@ actor AppleNotesSync {
                 end if
 
                 set createdNote to make new note at targetFolder with properties {body:htmlBody}
-                return id of createdNote
+                return (id of createdNote) & fieldSep & my stampForNote(createdNote) & fieldSep & (plaintext of createdNote)
             end tell
         end run
         """
         let htmlTitle = Self.escapeHTML(title)
-        let htmlBody = Self.escapeHTML(body).replacingOccurrences(of: "\n", with: "<br>")
+        let htmlBody = Self.escapeHTML(body)
+            .replacingOccurrences(of: "\t", with: "&#9;")
+            .replacingOccurrences(of: "\n", with: "<br>")
 
-        let output = await runOSAScript(script, args: [htmlTitle, htmlBody, existingID ?? ""])
-        guard let trimmed = output?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else {
+        guard let output = await runOSAScript(script, args: [htmlTitle, htmlBody, existingID ?? ""]) else {
             return nil
         }
-        return trimmed
+        return Self.parsePushOutput(output, fallbackTitle: title)
+    }
+
+    static func parsePushOutput(_ raw: String, fallbackTitle: String) -> PushResult? {
+        let cleaned = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty else { return nil }
+        let parts = raw.components(separatedBy: fieldSeparator)
+        guard let rawID = parts.first?.trimmingCharacters(in: .whitespacesAndNewlines), !rawID.isEmpty else {
+            return nil
+        }
+        let stamp = parts.count > 1 ? parts[1].trimmingCharacters(in: .whitespacesAndNewlines) : ""
+        let plainText = parts.count > 2 ? parts.dropFirst(2).joined(separator: fieldSeparator) : ""
+        let split = splitTitleAndBody(title: fallbackTitle, plainText: plainText)
+        return PushResult(
+            id: rawID,
+            modificationStamp: stamp,
+            canonicalTitle: split.title,
+            canonicalBody: split.body.trimmingCharacters(in: .whitespacesAndNewlines)
+        )
     }
 
     func fetchPlainText(noteID: String) async -> String? {
-        if case .found(_, let body) = await fetchPlainTextStatus(noteID: noteID) {
+        if case .found(_, let body, _) = await fetchPlainTextStatus(noteID: noteID) {
             return body
         }
         return nil
     }
 
-    func fetchPlainTextStatus(noteID: String) async -> NoteTextStatus {
+    func fetchPlainTextStatus(noteID: String, allowLaunchingNotes: Bool = false) async -> NoteTextStatus {
+        if allowLaunchingNotes {
+            await ensureNotesLaunchedHiddenIfNeeded()
+        } else if !isNotesAppRunning() {
+            return .failed
+        }
         let script = """
+        on stampForNote(n)
+            try
+                set d to modification date of n
+                return ((year of d) as string) & "-" & ((month of d as integer) as string) & "-" & ((day of d) as string) & "-" & ((time of d) as string)
+            on error
+                return ""
+            end try
+        end stampForNote
+
         on run argv
             set targetID to item 1 of argv
+            set fieldSep to character id 31
             tell application "Notes"
                 try
                     set n to note id targetID
@@ -138,7 +241,7 @@ actor AppleNotesSync {
                     set folderRef to container of n
                     set noteFolder to name of folderRef
                 end try
-                return "FOUND" & linefeed & noteFolder & linefeed & (plaintext of n)
+                return "FOUND" & linefeed & noteFolder & fieldSep & my stampForNote(n) & linefeed & (plaintext of n)
             end tell
         end run
         """
@@ -147,11 +250,18 @@ actor AppleNotesSync {
             return .notFound
         }
         guard let envelope = Self.parseNoteEnvelope(raw) else { return .failed }
-        if Self.isDeletedFolderName(envelope.folder) {
+        let headerParts = envelope.folder.components(separatedBy: Self.fieldSeparator)
+        let folderName = headerParts.first ?? ""
+        let modStamp = headerParts.count > 1 ? headerParts[1].trimmingCharacters(in: .whitespacesAndNewlines) : ""
+        if Self.isDeletedFolderName(folderName) {
             return .notFound
         }
         let split = Self.splitTitleAndBody(title: "", plainText: envelope.text)
-        return .found(title: split.title, body: split.body.trimmingCharacters(in: .whitespacesAndNewlines))
+        return .found(
+            title: split.title,
+            body: split.body.trimmingCharacters(in: .whitespacesAndNewlines),
+            modificationStamp: modStamp
+        )
     }
 
     static func parseNoteEnvelope(_ raw: String) -> (folder: String, text: String)? {
@@ -167,6 +277,7 @@ actor AppleNotesSync {
     }
 
     func listNotes(limit: Int = 1000) async -> [AppleNoteSummary]? {
+        await ensureNotesLaunchedHiddenIfNeeded()
         let script = """
         on run argv
             set limitCount to (item 1 of argv) as integer
@@ -214,6 +325,7 @@ actor AppleNotesSync {
     }
 
     func fetchAnyNoteText(noteID: String) async -> String? {
+        await ensureNotesLaunchedHiddenIfNeeded()
         let script = """
         on run argv
             set targetID to item 1 of argv
