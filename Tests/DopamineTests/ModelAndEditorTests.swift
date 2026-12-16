@@ -556,4 +556,119 @@ final class ModelAndEditorTests: XCTestCase {
             XCTAssertEqual(error as? NoteExportError, .decryptionFailed)
         }
     }
+
+    func testAppleNotesNormalizedSyncPreventsHTMLWhitespaceFalseConflict() {
+        let localBody = "\u{2022}\tFirst item\n\u{2022}\tSecond   item  \r\n1.\tNumbered"
+        let htmlConvertedBody = "\u{2022} First item\n\u{2022} Second\u{00A0} item\n1. Numbered"
+        XCTAssertEqual(
+            AppleNotesSync.normalizedForSync(localBody),
+            AppleNotesSync.normalizedForSync(htmlConvertedBody)
+        )
+        XCTAssertEqual(DopamineStore.hash(localBody), DopamineStore.hash(htmlConvertedBody))
+
+        var note = StickyNote(title: "Checklist", body: localBody + "\nNew line")
+        note.appleNoteID = "x-coredata://note/1"
+        note.lastSyncedBodyHash = DopamineStore.hash(localBody)
+        note.lastSyncedTitleHash = DopamineStore.hash("Checklist")
+
+        // Remote has HTML-normalized version of base text while user added "New line" locally -> must push, NOT conflict.
+        let decision = DopamineStore.evaluateRemoteNoteSync(
+            note: note,
+            remoteTitle: "Checklist",
+            remoteBody: htmlConvertedBody,
+            remoteStamp: "2026-12-16-40000"
+        )
+        XCTAssertEqual(decision, .pushLocal)
+    }
+
+    func testEvaluateRemoteNoteSyncRespectsStampAndRealConflicts() {
+        var note = StickyNote(title: "Plan", body: "Local edit")
+        note.appleNoteID = "x-coredata://note/2"
+        note.lastSyncedBodyHash = DopamineStore.hash("Original")
+        note.lastSyncedRemoteStamp = "2026-12-16-40500"
+        note.lastSyncedTitleHash = DopamineStore.hash("Plan")
+
+        // Same remote modification stamp means Apple Notes was not modified since last push.
+        let unchangedStampDecision = DopamineStore.evaluateRemoteNoteSync(
+            note: note,
+            remoteTitle: "Plan",
+            remoteBody: "Slightly altered HTML representation",
+            remoteStamp: "2026-12-16-40500"
+        )
+        XCTAssertEqual(unchangedStampDecision, .pushLocal)
+
+        // Different stamp + divergent remote and local edits -> genuine conflict.
+        let realConflict = DopamineStore.evaluateRemoteNoteSync(
+            note: note,
+            remoteTitle: "Plan",
+            remoteBody: "Edited on iPhone",
+            remoteStamp: "2026-12-16-40999"
+        )
+        XCTAssertEqual(realConflict, .conflict(remoteBody: "Edited on iPhone"))
+
+        // Clean local + updated remote -> accept remote without conflict.
+        note.body = "Original"
+        let cleanPull = DopamineStore.evaluateRemoteNoteSync(
+            note: note,
+            remoteTitle: "Renamed on iPhone",
+            remoteBody: "Edited on iPhone",
+            remoteStamp: "2026-12-16-40999"
+        )
+        XCTAssertEqual(cleanPull, .acceptRemote(title: "Renamed on iPhone", body: "Edited on iPhone"))
+    }
+
+    func testParsePushOutputExtractsStampAndCanonicalBody() {
+        let sep = AppleNotesSync.fieldSeparator
+        let raw = "x-coredata://123\(sep)2026-12-16-41200\(sep)My Note\nFirst line\nSecond line\n"
+        let parsed = AppleNotesSync.parsePushOutput(raw, fallbackTitle: "My Note")
+        XCTAssertEqual(parsed?.id, "x-coredata://123")
+        XCTAssertEqual(parsed?.modificationStamp, "2026-12-16-41200")
+        XCTAssertEqual(parsed?.canonicalTitle, "My Note")
+        XCTAssertEqual(parsed?.canonicalBody, "First line\nSecond line")
+    }
+
+    func testNoteViewportRestoresScrollOffsetAndCursorSelection() throws {
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 340, height: 220),
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
+        let scrollView = ViewportScrollView(frame: NSRect(x: 0, y: 0, width: 340, height: 220))
+        scrollView.hasVerticalScroller = true
+
+        let textView = RichTextView(frame: NSRect(x: 0, y: 0, width: 340, height: 220))
+        textView.isVerticallyResizable = true
+        textView.isHorizontallyResizable = false
+        textView.autoresizingMask = [.width]
+        textView.minSize = .zero
+        textView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+        textView.textContainer?.widthTracksTextView = true
+        textView.textContainer?.containerSize = NSSize(width: 340, height: CGFloat.greatestFiniteMagnitude)
+
+        let longBody = (1...80).map { "Line \($0): pinned sticky note content" }.joined(separator: "\n")
+        textView.string = longBody
+        scrollView.documentView = textView
+        window.contentView = scrollView
+        scrollView.layoutSubtreeIfNeeded()
+
+        let saved = NoteViewportState(scrollY: 210, selectionLocation: 145, selectionLength: 6)
+        RichTextEditor.applyViewportState(
+            saved,
+            to: scrollView,
+            textView: textView,
+            restoreSelection: true,
+            focusIfMeaningful: false
+        )
+
+        XCTAssertEqual(textView.selectedRange(), NSRange(location: 145, length: 6))
+        XCTAssertEqual(scrollView.contentView.bounds.origin.y, 210, accuracy: 0.5)
+
+        // Verify Codable persistence on StickyNote
+        var note = StickyNote(title: "Pinned", body: longBody, isPinned: true)
+        note.savedViewport = saved
+        let encoded = try JSONEncoder().encode(note)
+        let decoded = try JSONDecoder().decode(StickyNote.self, from: encoded)
+        XCTAssertEqual(decoded.savedViewport, saved)
+    }
 }
