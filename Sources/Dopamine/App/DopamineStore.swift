@@ -44,6 +44,7 @@ final class DopamineStore {
     private(set) var lastPersistError: VaultError?
     private var inFlightNotePushes: Set<UUID> = []
     private var lastNotePullDates: [UUID: Date] = [:]
+    @ObservationIgnored private var liveViewports: [UUID: NoteViewportState] = [:]
     private let observerBag = NotificationObserverBag()
     private var notesSyncTask: Task<Void, Never>?
     private var nextDueTimer: Timer?
@@ -116,6 +117,7 @@ final class DopamineStore {
             if let loaded {
                 self.notes = loaded.notes
                 self.settings = loaded.settings
+                self.hydrateLiveViewports()
             }
             L10n.shared.setLanguage(settings.language)
             if healEquivalentConflicts() {
@@ -163,6 +165,7 @@ final class DopamineStore {
             if let loaded {
                 self.notes = loaded.notes
                 self.settings = loaded.settings
+                self.hydrateLiveViewports()
             }
             L10n.shared.setLanguage(settings.language)
             if healEquivalentConflicts() {
@@ -218,6 +221,7 @@ final class DopamineStore {
         pendingPersistTask?.cancel()
         pendingPersistTask = nil
         guard vaultLoadError == nil, hasPendingPersist else { return }
+        _ = commitLiveViewportsToNotes()
         hasPendingPersist = false
         do {
             try vault.save(VaultPayload(notes: notes, settings: settings))
@@ -225,6 +229,47 @@ final class DopamineStore {
         } catch {
             lastPersistError = error as? VaultError
             hasPendingPersist = true
+        }
+    }
+
+    // MARK: - Note Viewport Persistence (Scroll & Cursor Position)
+
+    private func hydrateLiveViewports() {
+        liveViewports.removeAll()
+        for note in notes {
+            if let saved = note.savedViewport {
+                liveViewports[note.id] = saved
+            }
+        }
+    }
+
+    func viewportState(for noteID: UUID) -> NoteViewportState? {
+        if let live = liveViewports[noteID] {
+            return live
+        }
+        return notes.first(where: { $0.id == noteID })?.savedViewport
+    }
+
+    func recordNoteViewport(id: UUID, state: NoteViewportState) {
+        liveViewports[id] = state
+    }
+
+    @discardableResult
+    private func commitLiveViewportsToNotes() -> Bool {
+        var changed = false
+        for idx in notes.indices {
+            let id = notes[idx].id
+            if let live = liveViewports[id], notes[idx].savedViewport != live {
+                notes[idx].savedViewport = live
+                changed = true
+            }
+        }
+        return changed
+    }
+
+    private func persistLiveViewportsIfChanged() {
+        if commitLiveViewportsToNotes() {
+            persist()
         }
     }
 
@@ -290,6 +335,7 @@ final class DopamineStore {
 
     func toggleDrawer() {
         if isDrawerOpen {
+            persistLiveViewportsIfChanged()
             resetPullState(animated: false)
             cancelPinnedHideTask()
             clearTuckAnimationState()
@@ -492,6 +538,9 @@ final class DopamineStore {
     func openNote(_ id: UUID) {
         guard notes.contains(where: { $0.id == id }) else { return }
         let returningFromTuck = isPinnedTucked
+        if isDrawerOpen, activeNoteID != id {
+            persistLiveViewportsIfChanged()
+        }
         cancelPinnedHideTask()
         resetPullState(animated: false)
         if activeNoteID != id {
@@ -533,6 +582,7 @@ final class DopamineStore {
 
     func closeDrawerIfUnpinned() {
         if let selected = selectedNote, selected.isPinned { return }
+        persistLiveViewportsIfChanged()
         resetPullState(animated: false)
         cancelPinnedHideTask()
         clearTuckAnimationState()
@@ -544,6 +594,7 @@ final class DopamineStore {
 
     func tuckPinnedDrawer() {
         guard isPinnedDrawerOpen else { return }
+        persistLiveViewportsIfChanged()
         resetPullState(animated: false)
         withAnimation(PanelMotion.tuck.animation) {
             isTuckAnimating = true
@@ -623,6 +674,7 @@ final class DopamineStore {
     }
 
     func closeDrawer() {
+        persistLiveViewportsIfChanged()
         resetPullState(animated: false)
         cancelPinnedHideTask()
         clearTuckAnimationState()
@@ -636,6 +688,11 @@ final class DopamineStore {
         guard let idx = notes.firstIndex(where: { $0.id == updated.id }) else { return }
         let previous = notes[idx]
         var copy = updated
+        if let live = liveViewports[copy.id] {
+            copy.savedViewport = live
+        } else if copy.savedViewport == nil {
+            copy.savedViewport = previous.savedViewport
+        }
         copy.updatedAt = Date()
         notes[idx] = copy
         if copy.id == activeNoteID, !copy.isPinned, isPinnedTucked {
@@ -772,6 +829,7 @@ final class DopamineStore {
 
         debounceTasks[id]?.cancel()
         debounceTasks[id] = nil
+        liveViewports[id] = nil
         notes.remove(at: idx)
         if activeNoteID == id {
             cancelPinnedHideTask()

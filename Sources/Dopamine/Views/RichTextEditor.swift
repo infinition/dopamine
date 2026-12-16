@@ -968,6 +968,16 @@ final class RichTextView: NSTextView {
     }
 }
 
+/// ScrollView notifiant son layout pour restaurer exactement le scroll et le curseur apres reouverture.
+final class ViewportScrollView: NSScrollView {
+    var onDidLayout: ((ViewportScrollView) -> Void)?
+
+    override func layout() {
+        super.layout()
+        onDidLayout?(self)
+    }
+}
+
 /// Editeur NSTextView natif : gras, italique, souligne, barre, listes, alignement,
 /// verification orthographique et correction automatique, liens cliquables, RTF.
 struct RichTextEditor: NSViewRepresentable {
@@ -976,6 +986,10 @@ struct RichTextEditor: NSViewRepresentable {
     var fontSize: Double
     var noteID: UUID
     var controller: RichTextController?
+    var initialViewport: NoteViewportState? = nil
+    var isTransitionAnimating: Bool = false
+    var canCaptureViewport: () -> Bool = { true }
+    var onViewportChange: ((UUID, NoteViewportState) -> Void)? = nil
     var onCommit: (UUID, String, Data?) -> Void
 
     func makeCoordinator() -> Coordinator {
@@ -983,12 +997,13 @@ struct RichTextEditor: NSViewRepresentable {
     }
 
     func makeNSView(context: Context) -> NSScrollView {
-        let scrollView = NSScrollView()
+        let scrollView = ViewportScrollView()
         scrollView.drawsBackground = false
         scrollView.hasVerticalScroller = true
         scrollView.hasHorizontalScroller = false
         scrollView.autohidesScrollers = true
         scrollView.borderType = .noBorder
+        scrollView.contentView.postsBoundsChangedNotifications = true
 
         let textView = RichTextView()
         textView.delegate = context.coordinator
@@ -1034,6 +1049,12 @@ struct RichTextEditor: NSViewRepresentable {
         }
         controller?.textView = textView
         scrollView.documentView = textView
+        context.coordinator.attachScrollView(scrollView, textView: textView)
+        context.coordinator.beginViewportRestoration(initialViewport)
+        scrollView.onDidLayout = { [weak coordinator = context.coordinator, weak textView] sv in
+            guard let coordinator, let textView else { return }
+            coordinator.applyPendingViewportIfReady(scrollView: sv, textView: textView)
+        }
         return scrollView
     }
 
@@ -1051,11 +1072,19 @@ struct RichTextEditor: NSViewRepresentable {
             coordinator.pendingOwnText = nil
             coordinator.lastSeenPlainText = plainText
             coordinator.lastSeenRTFData = rtfData
-            if loadContent(into: textView) {
+            coordinator.isLoadingContent = true
+            let migrated = loadContent(into: textView)
+            coordinator.isLoadingContent = false
+            if migrated {
                 coordinator.publish(from: textView, for: noteID)
             }
+            coordinator.beginViewportRestoration(initialViewport)
+            coordinator.applyPendingViewportIfReady(scrollView: scrollView, textView: textView)
             return
         }
+
+        // Si l'animation d'ouverture (untuck) vient de se terminer, verrouille une derniere fois le viewport.
+        coordinator.applyPendingViewportIfReady(scrollView: scrollView, textView: textView)
 
         if abs(coordinator.appliedFontSize - fontSize) > 0.01 {
             let previousSize = coordinator.appliedFontSize
@@ -1136,6 +1165,46 @@ struct RichTextEditor: NSViewRepresentable {
         storage.endEditing()
     }
 
+    static func applyViewportState(
+        _ state: NoteViewportState,
+        to scrollView: NSScrollView,
+        textView: NSTextView,
+        restoreSelection: Bool,
+        focusIfMeaningful: Bool
+    ) {
+        if let layoutManager = textView.layoutManager, let textContainer = textView.textContainer {
+            layoutManager.ensureLayout(for: textContainer)
+        }
+
+        if restoreSelection {
+            let length = (textView.string as NSString).length
+            let loc = min(max(0, state.selectionLocation), length)
+            let len = min(max(0, state.selectionLength), max(0, length - loc))
+            let targetRange = NSRange(location: loc, length: len)
+            if textView.selectedRange() != targetRange {
+                textView.setSelectedRange(targetRange)
+            }
+            let hasSavedPosition = state.scrollY > 0.5 || state.selectionLocation > 0 || state.selectionLength > 0
+            if focusIfMeaningful,
+               hasSavedPosition,
+               let window = scrollView.window,
+               window.isKeyWindow,
+               window.firstResponder !== textView {
+                window.makeFirstResponder(textView)
+                textView.setSelectedRange(targetRange)
+            }
+        }
+
+        let docHeight = textView.frame.height
+        let clipHeight = scrollView.contentView.bounds.height
+        let maxScrollY = max(0, docHeight - clipHeight)
+        let targetY = min(max(0, CGFloat(state.scrollY)), maxScrollY)
+        if abs(scrollView.contentView.bounds.origin.y - targetY) > 0.5 {
+            scrollView.contentView.scroll(to: NSPoint(x: 0, y: targetY))
+            scrollView.reflectScrolledClipView(scrollView.contentView)
+        }
+    }
+
     @discardableResult
     private func loadContent(into textView: RichTextView) -> Bool {
         var migrated = false
@@ -1168,6 +1237,14 @@ struct RichTextEditor: NSViewRepresentable {
         var lastSeenRTFData: Data?
         var lastPublishedRTFData: Data?
         var pendingOwnText: String?
+        var isLoadingContent = false
+        private weak var attachedScrollView: NSScrollView?
+        private weak var attachedTextView: NSTextView?
+        private let observerBag = NotificationObserverBag()
+        private var pendingViewport: NoteViewportState?
+        private var didRestoreSelection = false
+        private var isApplyingViewport = false
+        private var settleViewportWorkItem: DispatchWorkItem?
         private var linkDetectionWorkItem: DispatchWorkItem?
         private var isApplyingLinkDetection = false
 
@@ -1181,12 +1258,124 @@ struct RichTextEditor: NSViewRepresentable {
         func cancelPendingWork() {
             linkDetectionWorkItem?.cancel()
             linkDetectionWorkItem = nil
+            settleViewportWorkItem?.cancel()
+            settleViewportWorkItem = nil
+        }
+
+        func attachScrollView(_ scrollView: NSScrollView, textView: NSTextView) {
+            attachedScrollView = scrollView
+            attachedTextView = textView
+            observerBag.removeAll()
+            let nc = NotificationCenter.default
+
+            observerBag.add(
+                nc.addObserver(
+                    forName: NSView.boundsDidChangeNotification,
+                    object: scrollView.contentView,
+                    queue: .main
+                ) { [weak self] _ in
+                    self?.recordCurrentViewportIfAllowed()
+                },
+                to: nc
+            )
+
+            observerBag.add(
+                nc.addObserver(
+                    forName: NSScrollView.willStartLiveScrollNotification,
+                    object: scrollView,
+                    queue: .main
+                ) { [weak self] _ in
+                    // L'utilisateur scrolle manuellement : on arrete toute restauration en cours.
+                    self?.clearPendingViewport()
+                },
+                to: nc
+            )
+        }
+
+        func beginViewportRestoration(_ state: NoteViewportState?) {
+            settleViewportWorkItem?.cancel()
+            settleViewportWorkItem = nil
+            pendingViewport = state
+            didRestoreSelection = false
+        }
+
+        private func clearPendingViewport() {
+            settleViewportWorkItem?.cancel()
+            settleViewportWorkItem = nil
+            pendingViewport = nil
+        }
+
+        func applyPendingViewportIfReady(scrollView: NSScrollView, textView: NSTextView) {
+            guard let target = pendingViewport else { return }
+            guard scrollView.window != nil,
+                  scrollView.bounds.width > 40,
+                  scrollView.bounds.height > 40 else { return }
+
+            isApplyingViewport = true
+            RichTextEditor.applyViewportState(
+                target,
+                to: scrollView,
+                textView: textView,
+                restoreSelection: !didRestoreSelection,
+                focusIfMeaningful: true
+            )
+            didRestoreSelection = true
+            isApplyingViewport = false
+
+            // Tant que l'animation d'untuck est en cours, on maintient la cible sur chaque passe de layout.
+            // Une fois l'animation terminee, on stabilise une derniere fois au tour suivant puis on libere.
+            if parent.canCaptureViewport(), settleViewportWorkItem == nil {
+                let item = DispatchWorkItem { [weak self, weak scrollView, weak textView] in
+                    guard let self, let scrollView, let textView, let finalTarget = self.pendingViewport else { return }
+                    self.isApplyingViewport = true
+                    RichTextEditor.applyViewportState(
+                        finalTarget,
+                        to: scrollView,
+                        textView: textView,
+                        restoreSelection: false,
+                        focusIfMeaningful: true
+                    )
+                    self.isApplyingViewport = false
+                    self.pendingViewport = nil
+                    self.settleViewportWorkItem = nil
+                }
+                settleViewportWorkItem = item
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05, execute: item)
+            }
+        }
+
+        private func recordCurrentViewportIfAllowed() {
+            guard !isApplyingViewport,
+                  !isLoadingContent,
+                  !isApplyingLinkDetection,
+                  pendingViewport == nil,
+                  parent.canCaptureViewport(),
+                  let currentNoteID = noteID,
+                  let scrollView = attachedScrollView,
+                  let textView = attachedTextView,
+                  scrollView.window != nil,
+                  scrollView.bounds.height > 40 else { return }
+
+            let sel = textView.selectedRange()
+            let scrollY = Double(max(0, scrollView.contentView.bounds.origin.y))
+            let state = NoteViewportState(
+                scrollY: scrollY,
+                selectionLocation: sel.location,
+                selectionLength: sel.length
+            )
+            parent.onViewportChange?(currentNoteID, state)
+        }
+
+        func textViewDidChangeSelection(_ notification: Notification) {
+            recordCurrentViewportIfAllowed()
         }
 
         func textDidChange(_ notification: Notification) {
             guard !isApplyingLinkDetection,
                   let textView = notification.object as? NSTextView,
                   let currentNoteID = noteID else { return }
+            clearPendingViewport()
+            recordCurrentViewportIfAllowed()
             scheduleLinkDetection(on: textView, for: currentNoteID)
             publish(from: textView, for: currentNoteID)
         }

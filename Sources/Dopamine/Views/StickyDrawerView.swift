@@ -384,6 +384,15 @@ struct StickyDrawerView: View {
                     fontSize: store.settings.fontSize,
                     noteID: current.id,
                     controller: editor,
+                    initialViewport: store.viewportState(for: current.id),
+                    isTransitionAnimating: store.isTuckAnimating,
+                    canCaptureViewport: { [weak store] in
+                        guard let store else { return false }
+                        return store.isDrawerOpen && !store.isTuckAnimating
+                    },
+                    onViewportChange: { [weak store] targetID, state in
+                        store?.recordNoteViewport(id: targetID, state: state)
+                    },
                     onCommit: { targetID, body, rtf in
                         store.updateNoteContent(id: targetID, body: body, rtfData: rtf)
                     }
