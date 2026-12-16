@@ -336,6 +336,7 @@ final class DopamineStore {
     func toggleDrawer() {
         if isDrawerOpen {
             persistLiveViewportsIfChanged()
+            flushPendingNotesPushes()
             resetPullState(animated: false)
             cancelPinnedHideTask()
             clearTuckAnimationState()
@@ -583,6 +584,7 @@ final class DopamineStore {
     func closeDrawerIfUnpinned() {
         if let selected = selectedNote, selected.isPinned { return }
         persistLiveViewportsIfChanged()
+        flushPendingNotesPushes()
         resetPullState(animated: false)
         cancelPinnedHideTask()
         clearTuckAnimationState()
@@ -595,6 +597,7 @@ final class DopamineStore {
     func tuckPinnedDrawer() {
         guard isPinnedDrawerOpen else { return }
         persistLiveViewportsIfChanged()
+        flushPendingNotesPushes()
         resetPullState(animated: false)
         withAnimation(PanelMotion.tuck.animation) {
             isTuckAnimating = true
@@ -675,6 +678,7 @@ final class DopamineStore {
 
     func closeDrawer() {
         persistLiveViewportsIfChanged()
+        flushPendingNotesPushes()
         resetPullState(animated: false)
         cancelPinnedHideTask()
         clearTuckAnimationState()
@@ -1190,11 +1194,26 @@ final class DopamineStore {
         guard settings.syncAppleNotes else { return }
         debounceTasks[id]?.cancel()
         debounceTasks[id] = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(2))
+            try? await Task.sleep(for: .seconds(10))
             guard !Task.isCancelled else { return }
             guard let self else { return }
             self.debounceTasks[id] = nil
             await self.pushNoteToAppleNotes(id: id)
+        }
+    }
+
+    private func flushPendingNotesPushes() {
+        guard settings.syncAppleNotes, !debounceTasks.isEmpty else { return }
+        let pendingIDs = Array(debounceTasks.keys)
+        for id in pendingIDs {
+            debounceTasks[id]?.cancel()
+            debounceTasks[id] = nil
+        }
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            for id in pendingIDs {
+                await self.pushNoteToAppleNotes(id: id)
+            }
         }
     }
 

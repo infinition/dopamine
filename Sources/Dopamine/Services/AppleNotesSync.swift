@@ -118,8 +118,13 @@ actor AppleNotesSync {
         config.activates = false
         config.hides = true
         config.addsToRecentItems = false
-        _ = try? await NSWorkspace.shared.openApplication(at: appURL, configuration: config)
+        if let app = try? await NSWorkspace.shared.openApplication(at: appURL, configuration: config) {
+            _ = await MainActor.run { app.hide() }
+        }
         try? await Task.sleep(for: .milliseconds(350))
+        await MainActor.run {
+            _ = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.Notes").first?.hide()
+        }
     }
 
     func pushNote(title: String, body: String, existingID: String?) async -> String? {
