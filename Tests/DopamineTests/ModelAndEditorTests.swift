@@ -671,4 +671,142 @@ final class ModelAndEditorTests: XCTestCase {
         let decoded = try JSONDecoder().decode(StickyNote.self, from: encoded)
         XCTAssertEqual(decoded.savedViewport, saved)
     }
+
+    func testRichTextEditorUsesTextKit1AndIgnoresStaleLocalCommitEchoes() {
+        let noteID = UUID()
+        var committed: [(UUID, String, Data?)] = []
+        var firstCommitExpectation: XCTestExpectation? = expectation(description: "first commit")
+        var secondCommitExpectation: XCTestExpectation?
+        let editor = RichTextEditor(
+            plainText: "Line 1\nLine 2",
+            rtfData: nil,
+            fontSize: 13.5,
+            noteID: noteID,
+            controller: nil,
+            onCommit: { id, text, rtf in
+                committed.append((id, text, rtf))
+                if committed.count == 1 {
+                    firstCommitExpectation?.fulfill()
+                    firstCommitExpectation = nil
+                } else if committed.count == 2 {
+                    secondCommitExpectation?.fulfill()
+                    secondCommitExpectation = nil
+                }
+            }
+        )
+        let coordinator = editor.makeCoordinator()
+        coordinator.noteID = noteID
+
+        let textView = RichTextView(usingTextLayoutManager: false)
+        XCTAssertNil(textView.textLayoutManager)
+        XCTAssertNotNil(textView.layoutManager)
+        textView.delegate = coordinator
+        textView.string = "Line 1\nLine 2"
+        textView.setSelectedRange(NSRange(location: 6, length: 0))
+
+        // First local edit: press Return after "Line 1"
+        textView.insertNewline(nil)
+        XCTAssertEqual(textView.string, "Line 1\n\nLine 2")
+        wait(for: [firstCommitExpectation!], timeout: 1.0)
+        XCTAssertEqual(committed.count, 1)
+        let firstCommit = committed[0]
+
+        // User immediately types on the new line before SwiftUI finishes applying firstCommit
+        secondCommitExpectation = expectation(description: "second commit")
+        textView.insertText("Middle", replacementRange: textView.selectedRange())
+        XCTAssertEqual(textView.string, "Line 1\nMiddle\nLine 2")
+        let caretAfterTyping = textView.selectedRange()
+
+        // Stale echo of firstCommit arrives in updateNSView: must NOT overwrite textView or move caret
+        var staleEditor = editor
+        staleEditor.plainText = firstCommit.1
+        staleEditor.rtfData = firstCommit.2
+        staleEditor.syncExternalContentIfNeeded(into: textView, coordinator: coordinator)
+        XCTAssertEqual(textView.string, "Line 1\nMiddle\nLine 2")
+        XCTAssertEqual(textView.selectedRange(), caretAfterTyping)
+
+        // Second commit flushes and echoes back cleanly
+        wait(for: [secondCommitExpectation!], timeout: 1.0)
+        XCTAssertEqual(committed.count, 2)
+        let secondCommit = committed[1]
+        var secondEditor = editor
+        secondEditor.plainText = secondCommit.1
+        secondEditor.rtfData = secondCommit.2
+        secondEditor.syncExternalContentIfNeeded(into: textView, coordinator: coordinator)
+        XCTAssertEqual(textView.string, "Line 1\nMiddle\nLine 2")
+        XCTAssertEqual(textView.selectedRange(), caretAfterTyping)
+
+        // Genuine external update (e.g. Apple Notes pull or dictation) still updates textView
+        var externalEditor = editor
+        externalEditor.plainText = "Remote updated content"
+        externalEditor.rtfData = nil
+        externalEditor.syncExternalContentIfNeeded(into: textView, coordinator: coordinator)
+        XCTAssertEqual(textView.string, "Remote updated content")
+    }
+
+    func testNumberedListReturnNotifiesOnceAndListExitResetsIndent() {
+        final class ChangeCounter: NSObject, NSTextViewDelegate {
+            var changeCount = 0
+            func textDidChange(_ notification: Notification) {
+                changeCount += 1
+            }
+        }
+
+        let textView = RichTextView(usingTextLayoutManager: false)
+        textView.frame = NSRect(x: 0, y: 0, width: 240, height: 120)
+        let counter = ChangeCounter()
+        textView.delegate = counter
+
+        textView.string = "First\nSecond"
+        textView.setSelectedRange(NSRange(location: 0, length: (textView.string as NSString).length))
+        textView.toggleList(.numbered)
+        XCTAssertEqual(textView.string, "1.\tFirst\n2.\tSecond")
+
+        counter.changeCount = 0
+        textView.setSelectedRange(NSRange(location: 8, length: 0))
+        if let retEvent = NSEvent.keyEvent(
+            with: .keyDown,
+            location: .zero,
+            modifierFlags: [],
+            timestamp: 0,
+            windowNumber: 0,
+            context: nil,
+            characters: "\r",
+            charactersIgnoringModifiers: "\r",
+            isARepeat: false,
+            keyCode: 36
+        ) {
+            textView.keyDown(with: retEvent)
+        }
+        XCTAssertEqual(textView.string, "1.\tFirst\n2.\t\n3.\tSecond")
+        XCTAssertEqual(textView.selectedRange(), NSRange(location: 12, length: 0))
+        XCTAssertEqual(counter.changeCount, 1)
+
+        // Exiting a list at the end of the note must reset typing paragraph indent to 0
+        textView.string = ""
+        textView.toggleList(.bullet)
+        textView.insertText("Item", replacementRange: textView.selectedRange())
+        textView.setSelectedRange(NSRange(location: (textView.string as NSString).length, length: 0))
+        func pressReturn() {
+            guard let retEvent = NSEvent.keyEvent(
+                with: .keyDown,
+                location: .zero,
+                modifierFlags: [],
+                timestamp: 0,
+                windowNumber: 0,
+                context: nil,
+                characters: "\r",
+                charactersIgnoringModifiers: "\r",
+                isARepeat: false,
+                keyCode: 36
+            ) else { return }
+            textView.keyDown(with: retEvent)
+        }
+        pressReturn()
+        pressReturn()
+        XCTAssertEqual(textView.string, "\u{2022}\tItem\n")
+        let typingStyle = textView.typingAttributes[.paragraphStyle] as? NSParagraphStyle
+        XCTAssertEqual(typingStyle?.headIndent ?? 0, 0)
+        XCTAssertEqual(typingStyle?.firstLineHeadIndent ?? 0, 0)
+    }
 }
