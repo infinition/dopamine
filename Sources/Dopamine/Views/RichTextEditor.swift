@@ -43,6 +43,7 @@ enum RichListSupport {
     static let bulletMarker = "\u{2022}\t"
     static let uncheckedMarker = "\u{2610}\t"
     static let checkedMarker = "\u{2611}\t"
+    static let defaultTextColor = NSColor.white.withAlphaComponent(0.90)
     static let firstLineIndent: CGFloat = 12
     static let textIndent: CGFloat = 36
 
@@ -155,7 +156,7 @@ enum RichListSupport {
             attributes[.font] = fallback[.font] ?? NSFont.systemFont(ofSize: NSFont.systemFontSize)
         }
         if attributes[.foregroundColor] == nil {
-            attributes[.foregroundColor] = fallback[.foregroundColor] ?? NSColor.labelColor
+            attributes[.foregroundColor] = fallback[.foregroundColor] ?? defaultTextColor
         }
         return attributes
     }
@@ -274,6 +275,81 @@ enum RichListSupport {
         }
         return mutable
     }
+
+    static func isReadableOnDarkSurface(_ color: NSColor?) -> Bool {
+        guard let color, color.type != .catalog, let srgb = color.usingColorSpace(.sRGB) else {
+            return false
+        }
+        guard srgb.alphaComponent >= 0.5 else { return false }
+        let luminance = 0.2126 * srgb.redComponent + 0.7152 * srgb.greenComponent + 0.0722 * srgb.blueComponent
+        return luminance >= 0.70
+    }
+
+    /// Remplace les couleurs sombres/illisibles et retire les fonds opaques pour rester lisible sur le tiroir sombre.
+    static func normalizeColorsForDarkEditor(_ attributed: NSAttributedString) -> (attributed: NSAttributedString, changed: Bool) {
+        let fullRange = NSRange(location: 0, length: attributed.length)
+        guard fullRange.length > 0 else { return (attributed, false) }
+
+        var colorFixes: [NSRange] = []
+        var backgroundRemovals: [NSRange] = []
+        attributed.enumerateAttribute(.foregroundColor, in: fullRange, options: []) { value, range, _ in
+            if !isReadableOnDarkSurface(value as? NSColor) {
+                colorFixes.append(range)
+            }
+        }
+        attributed.enumerateAttribute(.backgroundColor, in: fullRange, options: []) { value, range, _ in
+            if value != nil {
+                backgroundRemovals.append(range)
+            }
+        }
+        guard !colorFixes.isEmpty || !backgroundRemovals.isEmpty else {
+            return (attributed, false)
+        }
+
+        let mutable = NSMutableAttributedString(attributedString: attributed)
+        for range in colorFixes {
+            mutable.addAttribute(.foregroundColor, value: defaultTextColor, range: range)
+        }
+        for range in backgroundRemovals {
+            mutable.removeAttribute(.backgroundColor, range: range)
+        }
+        return (mutable, true)
+    }
+
+    /// Nettoie le texte riche colle (couleurs, fond, police) tout en conservant gras, italique, souligne, barre, liens et listes.
+    static func sanitizePastedAttributedString(_ source: NSAttributedString, baseFontSize: CGFloat) -> NSAttributedString {
+        let normalizedLists = normalizeLegacyLists(source)
+        let mutable = NSMutableAttributedString(attributedString: normalizedLists)
+        let fullRange = NSRange(location: 0, length: mutable.length)
+        guard fullRange.length > 0 else { return mutable }
+
+        let manager = NSFontManager.shared
+        let baseFont = NSFont.systemFont(ofSize: baseFontSize)
+        var fontReplacements: [(NSRange, NSFont)] = []
+        mutable.enumerateAttribute(.font, in: fullRange, options: []) { value, range, _ in
+            var target = baseFont
+            if let existing = value as? NSFont {
+                let traits = manager.traits(of: existing)
+                if traits.contains(.boldFontMask) {
+                    target = manager.convert(target, toHaveTrait: .boldFontMask)
+                }
+                if traits.contains(.italicFontMask) {
+                    target = manager.convert(target, toHaveTrait: .italicFontMask)
+                }
+            }
+            fontReplacements.append((range, target))
+        }
+
+        for (range, font) in fontReplacements {
+            mutable.addAttribute(.font, value: font, range: range)
+        }
+        mutable.addAttribute(.foregroundColor, value: defaultTextColor, range: fullRange)
+        mutable.removeAttribute(.backgroundColor, range: fullRange)
+        mutable.removeAttribute(.shadow, range: fullRange)
+        mutable.removeAttribute(.strokeColor, range: fullRange)
+        mutable.removeAttribute(.strokeWidth, range: fullRange)
+        return mutable
+    }
 }
 
 /// Contrôleur partagé entre la barre de formatage SwiftUI et le NSTextView natif.
@@ -361,6 +437,112 @@ final class RichTextView: NSTextView {
             }
         }
         super.keyDown(with: event)
+    }
+
+    override func paste(_ sender: Any?) {
+        if pasteSanitized(from: NSPasteboard.general) {
+            return
+        }
+        super.paste(sender)
+    }
+
+    override func pasteAsPlainText(_ sender: Any?) {
+        typingAttributes[.foregroundColor] = RichListSupport.defaultTextColor
+        typingAttributes.removeValue(forKey: .backgroundColor)
+        super.pasteAsPlainText(sender)
+    }
+
+    override func readSelection(from pboard: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
+        let ok = super.readSelection(from: pboard, type: type)
+        if ok, let storage = textStorage, storage.length > 0 {
+            let result = RichListSupport.normalizeColorsForDarkEditor(storage)
+            if result.changed {
+                let selection = selectedRange()
+                storage.beginEditing()
+                storage.setAttributedString(result.attributed)
+                storage.endEditing()
+                let safeLoc = min(selection.location, storage.length)
+                let safeLen = min(selection.length, max(0, storage.length - safeLoc))
+                setSelectedRange(NSRange(location: safeLoc, length: safeLen))
+                didChangeText()
+            }
+            typingAttributes[.foregroundColor] = RichListSupport.defaultTextColor
+            typingAttributes.removeValue(forKey: .backgroundColor)
+        }
+        return ok
+    }
+
+    @discardableResult
+    func pasteSanitized(from pasteboard: NSPasteboard) -> Bool {
+        let baseFontSize = (typingAttributes[.font] as? NSFont)?.pointSize ?? font?.pointSize ?? NSFont.systemFontSize
+        guard let sanitized = Self.attributedStringForPaste(from: pasteboard, baseFontSize: baseFontSize, fallbackAttributes: typingAttributes) else {
+            return false
+        }
+        return insertSanitizedAttributedString(sanitized, baseFontSize: baseFontSize)
+    }
+
+    @discardableResult
+    func insertSanitizedAttributedString(_ sanitized: NSAttributedString, baseFontSize: CGFloat) -> Bool {
+        guard let storage = textStorage else { return false }
+        let selected = selectedRange()
+        guard shouldChangeText(in: selected, replacementString: sanitized.string) else { return true }
+        storage.beginEditing()
+        storage.replaceCharacters(in: selected, with: sanitized)
+        storage.endEditing()
+        let newCaret = selected.location + sanitized.length
+        setSelectedRange(NSRange(location: newCaret, length: 0))
+        typingAttributes[.foregroundColor] = RichListSupport.defaultTextColor
+        typingAttributes.removeValue(forKey: .backgroundColor)
+        if typingAttributes[.font] == nil {
+            typingAttributes[.font] = NSFont.systemFont(ofSize: baseFontSize)
+        }
+        didChangeText()
+        return true
+    }
+
+    static func attributedStringForPaste(
+        from pasteboard: NSPasteboard,
+        baseFontSize: CGFloat,
+        fallbackAttributes: [NSAttributedString.Key: Any] = [:]
+    ) -> NSAttributedString? {
+        if let rtfd = pasteboard.data(forType: .rtfd),
+           let attributed = NSAttributedString(rtfd: rtfd, documentAttributes: nil) {
+            return RichListSupport.sanitizePastedAttributedString(attributed, baseFontSize: baseFontSize)
+        }
+        if let rtf = pasteboard.data(forType: .rtf),
+           let attributed = NSAttributedString(rtf: rtf, documentAttributes: nil) {
+            return RichListSupport.sanitizePastedAttributedString(attributed, baseFontSize: baseFontSize)
+        }
+        if let html = pasteboard.data(forType: .html),
+           let attributed = try? NSAttributedString(
+               data: html,
+               options: [
+                   .documentType: NSAttributedString.DocumentType.html,
+                   .characterEncoding: String.Encoding.utf8.rawValue
+               ],
+               documentAttributes: nil
+           ) {
+            let trimmed: NSAttributedString
+            let plain = pasteboard.string(forType: .string)
+            if attributed.string.hasSuffix("\n"), plain?.hasSuffix("\n") != true {
+                let mutable = NSMutableAttributedString(attributedString: attributed)
+                mutable.deleteCharacters(in: NSRange(location: mutable.length - 1, length: 1))
+                trimmed = mutable
+            } else {
+                trimmed = attributed
+            }
+            return RichListSupport.sanitizePastedAttributedString(trimmed, baseFontSize: baseFontSize)
+        }
+        if let plain = pasteboard.string(forType: .string) {
+            var attrs = fallbackAttributes
+            if attrs[.font] == nil {
+                attrs[.font] = NSFont.systemFont(ofSize: baseFontSize)
+            }
+            attrs[.foregroundColor] = RichListSupport.defaultTextColor
+            attrs.removeValue(forKey: .backgroundColor)
+            return NSAttributedString(string: plain, attributes: attrs)
+        }
+        return nil
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -1250,18 +1432,20 @@ struct RichTextEditor: NSViewRepresentable {
         var migrated = false
         if let data = rtfData,
            let attributed = NSAttributedString(rtf: data, documentAttributes: nil) {
-            let normalized = RichListSupport.normalizeLegacyLists(attributed)
-            migrated = !normalized.isEqual(to: attributed)
-            textView.textStorage?.setAttributedString(normalized)
+            let normalizedLists = RichListSupport.normalizeLegacyLists(attributed)
+            let normalizedColors = RichListSupport.normalizeColorsForDarkEditor(normalizedLists)
+            migrated = !normalizedLists.isEqual(to: attributed) || normalizedColors.changed
+            textView.textStorage?.setAttributedString(normalizedColors.attributed)
         } else {
             let attrs: [NSAttributedString.Key: Any] = [
                 .font: NSFont.systemFont(ofSize: fontSize),
-                .foregroundColor: NSColor.white.withAlphaComponent(0.90)
+                .foregroundColor: RichListSupport.defaultTextColor
             ]
             textView.textStorage?.setAttributedString(NSAttributedString(string: plainText, attributes: attrs))
         }
         textView.typingAttributes[.font] = NSFont.systemFont(ofSize: fontSize)
-        textView.typingAttributes[.foregroundColor] = NSColor.white.withAlphaComponent(0.90)
+        textView.typingAttributes[.foregroundColor] = RichListSupport.defaultTextColor
+        textView.typingAttributes.removeValue(forKey: .backgroundColor)
         textView.isContinuousSpellCheckingEnabled = true
         return migrated
     }

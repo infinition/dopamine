@@ -809,4 +809,59 @@ final class ModelAndEditorTests: XCTestCase {
         XCTAssertEqual(typingStyle?.headIndent ?? 0, 0)
         XCTAssertEqual(typingStyle?.firstLineHeadIndent ?? 0, 0)
     }
+
+    func testPasteSanitizesDarkTextAndBackgroundWhilePreservingTraits() throws {
+        let manager = NSFontManager.shared
+        let boldLarge = manager.convert(NSFont.systemFont(ofSize: 22), toHaveTrait: .boldFontMask)
+        let rich = NSAttributedString(
+            string: "Pasted bold",
+            attributes: [
+                .font: boldLarge,
+                .foregroundColor: NSColor.black,
+                .backgroundColor: NSColor.white,
+                .underlineStyle: NSUnderlineStyle.single.rawValue
+            ]
+        )
+        let rtfData = try XCTUnwrap(rich.rtf(from: NSRange(location: 0, length: rich.length), documentAttributes: [:]))
+        let decodedFromRTF = try XCTUnwrap(NSAttributedString(rtf: rtfData, documentAttributes: nil))
+        let sanitized = RichListSupport.sanitizePastedAttributedString(decodedFromRTF, baseFontSize: 13.5)
+
+        let textView = RichTextView(usingTextLayoutManager: false)
+        textView.font = NSFont.systemFont(ofSize: 13.5)
+        textView.typingAttributes = [
+            .font: NSFont.systemFont(ofSize: 13.5),
+            .foregroundColor: RichListSupport.defaultTextColor
+        ]
+        textView.textStorage?.setAttributedString(
+            NSAttributedString(
+                string: "Existing ",
+                attributes: [.font: NSFont.systemFont(ofSize: 13.5), .foregroundColor: RichListSupport.defaultTextColor]
+            )
+        )
+        textView.setSelectedRange(NSRange(location: 9, length: 0))
+
+        XCTAssertTrue(textView.insertSanitizedAttributedString(sanitized, baseFontSize: 13.5))
+        XCTAssertEqual(textView.string, "Existing Pasted bold")
+
+        let storage = try XCTUnwrap(textView.textStorage)
+        let pastedColor = storage.attribute(.foregroundColor, at: 10, effectiveRange: nil) as? NSColor
+        XCTAssertTrue(RichListSupport.isReadableOnDarkSurface(pastedColor))
+        XCTAssertNil(storage.attribute(.backgroundColor, at: 10, effectiveRange: nil))
+
+        let pastedFont = try XCTUnwrap(storage.attribute(.font, at: 10, effectiveRange: nil) as? NSFont)
+        XCTAssertEqual(pastedFont.pointSize, 13.5, accuracy: 0.01)
+        XCTAssertTrue(manager.traits(of: pastedFont).contains(.boldFontMask))
+        let underline = storage.attribute(.underlineStyle, at: 10, effectiveRange: nil) as? Int
+        XCTAssertEqual(underline, NSUnderlineStyle.single.rawValue)
+
+        // Existing saved RTF with black text is healed on load, while already-white text reports no change.
+        let healed = RichListSupport.normalizeColorsForDarkEditor(rich)
+        XCTAssertTrue(healed.changed)
+        let healedColor = healed.attributed.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor
+        XCTAssertTrue(RichListSupport.isReadableOnDarkSurface(healedColor))
+        XCTAssertNil(healed.attributed.attribute(.backgroundColor, at: 0, effectiveRange: nil))
+
+        let secondPass = RichListSupport.normalizeColorsForDarkEditor(healed.attributed)
+        XCTAssertFalse(secondPass.changed)
+    }
 }
